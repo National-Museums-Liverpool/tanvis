@@ -78,6 +78,44 @@ describe('species taxonomy block', () => {
     expect(element.textContent).toBe('Species');
   });
 
+  it('stops at Animalia and excludes it from the taxonomy chain', async () => {
+    const taxa = {
+      Species: {
+        scientific_name: 'Species',
+        parent_taxon__taxon_identifier: 'parent'
+      },
+      parent: {
+        scientific_name: 'Parent',
+        parent_taxon__taxon_identifier: 'animalia'
+      },
+      animalia: {
+        scientific_name: 'Animalia',
+        parent_taxon__taxon_identifier: 'root'
+      },
+      root: {
+        scientific_name: 'Root'
+      }
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const identifier = new URL(url).pathname.split('/').pop();
+      return {
+        ok: true,
+        json: async () => ({ data: taxa[identifier] })
+      };
+    });
+
+    const element = document.createElement('div');
+    renderSpeciesTaxonomyBlock(element, {
+      type: 'species-taxonomy-block',
+      taxonId: 'Species'
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
+    expect(element.textContent).toBe('Parent>Species');
+  });
+
   it('prefers vernacular names when requested and falls back to scientific names', async () => {
     const taxa = {
       Species: {

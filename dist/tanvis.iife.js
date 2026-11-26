@@ -8794,6 +8794,10 @@ div[data-tanvis-controls="species-selector"] {
       const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier });
       const scientificName = normalizeValue$1(taxon?.scientific_name);
       const vernacularName = normalizeValue$1(taxon?.vernacular_name);
+      if (scientificName === 'Animalia' || vernacularName === 'Animalia') {
+        break;
+      }
+
       const name = preferCommon
         ? vernacularName || scientificName
         : scientificName || vernacularName;

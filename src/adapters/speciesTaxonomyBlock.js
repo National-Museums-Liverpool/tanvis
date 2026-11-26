@@ -130,6 +130,10 @@ async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon }) {
     const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier });
     const scientificName = normalizeValue(taxon?.scientific_name);
     const vernacularName = normalizeValue(taxon?.vernacular_name);
+    if (scientificName === 'Animalia' || vernacularName === 'Animalia') {
+      break;
+    }
+
     const name = preferCommon
       ? vernacularName || scientificName
       : scientificName || vernacularName;
