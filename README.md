@@ -217,7 +217,7 @@ Additional attribute: `data-vis-year` (default `2000`; `yyyy` or `year-n`). List
 
 ### Records Table (`records-table`)
 
-Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-page-size`. Uses Tabulator to list `occurrences` for the taxon and region. When `data-vis-taxon-id-source` points at a species map, clicking a tetrad on the map (`tetrad-clicked`) filters the table to that tetrad.
+Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-page-size`. Uses Tabulator to list a defined set of occurrence fields for the taxon and region, including taxon, date, source, grid reference, location, recorder, identifier, verification, sex, stage, quantity, regions, data provider, dataset and license. Other API fields are omitted. When `data-vis-taxon-id-source` points at a species map, clicking a tetrad on the map (`tetrad-clicked`) filters the table to that tetrad.
 
 ```html
 <div 

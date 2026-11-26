@@ -66,12 +66,15 @@ describe('renderRecordsTable', () => {
 
     const unfilteredRequestUrl = occurrenceRequests()[2];
     expect(unfilteredRequestUrl.searchParams.get('taxon_identifier[eq]')).toBe('CLICKED-TAXON');
+    expect(unfilteredRequestUrl.searchParams.get('include')).toBe('taxon');
     expect(unfilteredRequestUrl.searchParams.has('grid_ref_2km[eq]')).toBe(false);
   });
 
   it('filters higher taxa by scientific name and reuses taxon info across pages', async () => {
     const pageResults = [];
+    const tabulatorOptions = [];
     window.Tabulator = function Tabulator(container, options) {
+      tabulatorOptions.push(options);
       void Promise.all([
         options.ajaxRequestFunc('custom_handler', {}, { page: 1, size: 10 }),
         options.ajaxRequestFunc('custom_handler', {}, { page: 2, size: 10 })
@@ -94,6 +97,13 @@ describe('renderRecordsTable', () => {
                 from_date: '2025-01-01',
                 to_date: '2025-01-02',
                 grid_ref_2km: 'SJ58D',
+                higher_geography_identifier: '58',
+                data_provider_name: 'Test provider',
+                data_resource_name: 'Test dataset',
+                license: 'CC BY 4.0',
+                data_provider_uid: 'PROVIDER-UID',
+                data_resource_uid: 'RESOURCE-UID',
+                unrecognized_field: 'Do not display',
                 taxon: { scientific_name: 'Culicidae', taxon_rank__rank: 'Family' },
                 'parent-taxa': [{ scientific_name: 'Diptera' }],
                 taxon__scientific_name: 'Culicidae',
@@ -132,11 +142,42 @@ describe('renderRecordsTable', () => {
     for (const pageResult of pageResults) {
       expect(pageResult.data[0]).toMatchObject({
         Source: 'SOURCE',
+        Taxon: 'Culicidae',
         Date: '2025-01-01 to 2025-01-02',
-        grid_ref_2km: 'SJ58D'
+        grid_ref_2km: 'SJ58D',
+        higher_geography_identifier: '58',
+        data_provider_name: 'Test provider',
+        data_resource_name: 'Test dataset',
+        license: 'CC BY 4.0'
       });
+      expect(Object.keys(pageResult.data[0])).toEqual([
+        'Taxon',
+        'Date',
+        'grid_ref_2km',
+        'higher_geography_identifier',
+        'Source',
+        'data_provider_name',
+        'data_resource_name',
+        'license'
+      ]);
+      const definitions = tabulatorOptions[0].autoColumnsDefinitions(
+        Object.keys(pageResult.data[0]).map((field) => ({ field }))
+      );
+      expect(definitions.map((definition) => definition.title || definition.field)).toEqual([
+        'Taxon',
+        'Date',
+        'Tetrad',
+        'Regions',
+        'Source',
+        'Data provider',
+        'Dataset',
+        'License'
+      ]);
       expect(pageResult.data[0]).not.toHaveProperty('taxon');
       expect(pageResult.data[0]).not.toHaveProperty('parent-taxa');
+      expect(pageResult.data[0]).not.toHaveProperty('data_provider_uid');
+      expect(pageResult.data[0]).not.toHaveProperty('data_resource_uid');
+      expect(pageResult.data[0]).not.toHaveProperty('unrecognized_field');
       expect(Object.keys(pageResult.data[0]).some((field) => field.includes('__'))).toBe(false);
     }
   });

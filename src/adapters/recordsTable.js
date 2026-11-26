@@ -22,8 +22,12 @@ const COLUMN_TITLE_OVERRIDES = {
   sex: 'Sex',
   life_stage: 'Stage',
   organism_quantity: 'Quantity',
-  higher_geography_identifier: 'VC'
+  higher_geography_identifier: 'Regions',
+  data_provider_name: 'Data provider',
+  data_resource_name: 'Dataset',
+  license: 'License'
 };
+const EXPECTED_OCCURRENCE_FIELDS = new Set(Object.keys(COLUMN_TITLE_OVERRIDES));
 
 export function createRecordsTableAdapter() {
   return {
@@ -332,6 +336,9 @@ async function buildRecordsTablePage({ apiBase, taxonIdentifier, taxonInfo, regi
   const resourceUrl = resolveResourceUrl(apiBase, OCCURRENCES_RESOURCE);
   const pageUrl = new URL(resourceUrl.toString());
   applyTaxonOccurrenceFilter(pageUrl, taxonIdentifier, taxonInfo);
+  const includes = new Set((pageUrl.searchParams.get('include') || '').split(',').filter(Boolean));
+  includes.add('taxon');
+  pageUrl.searchParams.set('include', [...includes].join(','));
 
   if (region) {
     pageUrl.searchParams.set('higher_geography_identifier[eq]', String(region));
@@ -357,42 +364,54 @@ async function buildRecordsTablePage({ apiBase, taxonIdentifier, taxonInfo, regi
   };
 }
 
-// Replaces unique_key/taxon_identifier/from_date/to_date with friendlier Source and Date columns.
+// Replaces API fields with friendly Source, Taxon and Date columns.
 function transformRecordForDisplay(record) {
   if (!record || typeof record !== 'object') {
     return record;
   }
 
-  const { unique_key, taxon_identifier, from_date, to_date, ...rest } = record;
+  const {
+    unique_key,
+    taxon_identifier,
+    from_date,
+    to_date,
+    taxon__scientific_name,
+    data_provider_name,
+    data_resource_name,
+    license,
+    ...rest
+  } = record;
   const transformed = {};
 
-  if (unique_key !== undefined) {
-    transformed.Source = extractSourceFromUniqueKey(unique_key);
-  }
+  transformed.Taxon = taxon__scientific_name ?? '';
 
   if (from_date !== undefined || to_date !== undefined) {
     transformed.Date = formatDateRange(from_date, to_date);
   }
 
   const occurrenceFields = Object.fromEntries(
-    Object.entries(rest).filter(([field]) => !isHiddenOccurrenceField(field))
+    Object.entries(rest).filter(([field]) => EXPECTED_OCCURRENCE_FIELDS.has(field))
   );
-
-  return { ...transformed, ...occurrenceFields };
-}
-
-function isHiddenOccurrenceField(field) {
-  if (field.includes('__')) {
-    return true;
+  const datasetFields = {
+    ...(unique_key !== undefined ? { Source: extractSourceFromUniqueKey(unique_key) } : {}),
+    data_provider_name: data_provider_name ?? '',
+    data_resource_name: data_resource_name ?? '',
+    license: license ?? ''
+  };
+  const orderedOccurrenceFields = {};
+  let datasetFieldsAdded = false;
+  for (const [field, value] of Object.entries(occurrenceFields)) {
+    orderedOccurrenceFields[field] = value;
+    if (field === 'higher_geography_identifier') {
+      Object.assign(orderedOccurrenceFields, datasetFields);
+      datasetFieldsAdded = true;
+    }
+  }
+  if (!datasetFieldsAdded) {
+    Object.assign(orderedOccurrenceFields, datasetFields);
   }
 
-  const normalizedField = field.toLowerCase().replace(/-/g, '_');
-  return normalizedField === 'taxon'
-    || normalizedField.startsWith('taxon__')
-    || normalizedField.startsWith('taxon.')
-    || normalizedField === 'parent_taxa'
-    || normalizedField.startsWith('parent_taxa__')
-    || normalizedField.startsWith('parent_taxa.');
+  return { ...transformed, ...orderedOccurrenceFields };
 }
 
 function extractSourceFromUniqueKey(uniqueKey) {
