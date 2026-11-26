@@ -558,8 +558,9 @@ const RULES = {
     parseAndValidate: parseAndValidateString,
     defaultValue: 'black',
     info: `The colour of the dots on the map visualisations. 
-      This can be any valid CSS colour value, or one of either 'viridis'
-      or 'cividis' - two colour-blind safe colour palettes. 
+      This can be any valid CSS colour value, or one of 'viridis', 'cividis',
+      'CBblue', 'CBpurple', 'BuPu', 'PuBuGn', 'YlGn' or 'YlOrRd' for a sequential
+      colour gradient. 
       If one of the latter palettes is used, the colours will be determined
       by the value of a for each dot. For species maps, that is the number
       of records and for grid stats maps either the number of species, 

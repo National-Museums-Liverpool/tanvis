@@ -568,8 +568,9 @@
       parseAndValidate: parseAndValidateString,
       defaultValue: 'black',
       info: `The colour of the dots on the map visualisations. 
-      This can be any valid CSS colour value, or one of either 'viridis'
-      or 'cividis' - two colour-blind safe colour palettes. 
+      This can be any valid CSS colour value, or one of 'viridis', 'cividis',
+      'CBblue', 'CBpurple', 'BuPu', 'PuBuGn', 'YlGn' or 'YlOrRd' for a sequential
+      colour gradient. 
       If one of the latter palettes is used, the colours will be determined
       by the value of a for each dot. For species maps, that is the number
       of records and for grid stats maps either the number of species, 
@@ -5688,6 +5689,17 @@ div[data-tanvis-controls="species-selector"] {
 
   const D3_DEPENDENCY_MESSAGE = 'D3 is not available. Include d3.v7.min.js to use Tanvis mapping.';
 
+  const COLOUR_INTERPOLATORS = {
+    cividis: 'interpolateCividis',
+    viridis: 'interpolateViridis',
+    CBblue: 'interpolateBlues',
+    CBpurple: 'interpolatePurples',
+    BuPu: 'interpolateBuPu',
+    PuBuGn: 'interpolatePuBuGn',
+    YlGn: 'interpolateYlGn',
+    YlOrRd: 'interpolateYlOrRd'
+  };
+
   function getD3() {
     // Expose D3 via the global object so unit tests can provide it without
     // bundling D3 into the library build used by Rollup.
@@ -5730,18 +5742,17 @@ div[data-tanvis-controls="species-selector"] {
     const colourTrans = d3.scaleSequential()
       .domain([minVal, maxVal]);
 
-    switch (colourScale) {
-      case "cividis":
-        colourTrans.interpolator(d3.interpolateCividis);
-        colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourTrans(r.val) }));
-        break;
-      case "viridis":
-        colourTrans.interpolator(d3.interpolateViridis);
-        colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourTrans(r.val) }));
-        break;
-      default:
-        colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourScale }));
-        break;
+    const interpolatorName = COLOUR_INTERPOLATORS[colourScale];
+    if (interpolatorName) {
+      const interpolator = d3[interpolatorName];
+      if (typeof interpolator !== 'function') {
+        throw new Error(`D3 colour interpolator "${interpolatorName}" is not available.`);
+      }
+
+      colourTrans.interpolator(interpolator);
+      colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourTrans(r.val) }));
+    } else {
+      colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourScale }));
     }
 
     //console.log('colouredRecs', colouredRecs);

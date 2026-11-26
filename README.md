@@ -116,7 +116,7 @@ Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, 
 - `data-vis-boundaries`: VC boundaries (Leaflet maps only; always shown on the static map).
 - `data-vis-download-button`: `true` shows a download button on static maps (default `false`).
 - `data-vis-dot-shape`: `circle` or `square`. 
-- `data-vis-dot-colour`: any CSS colour, or `viridis` / `cividis` to colour dots by record count. 
+- `data-vis-dot-colour`: any CSS colour, or `viridis`, `cividis`, `CBblue`, `CBpurple`, `BuPu`, `PuBuGn`, `YlGn` or `YlOrRd` to colour dots by record count using a sequential gradient.
 - `data-vis-transformation`: applies a transformation to the metric used to colour the dots. This is useful to mitigate the skewing effect of outliers (e.g. extreme high record or species counts for a single tetrad): `none`, `deciles`, `sqrt`, `cbrt`, `log10` or `log`.
 
 Occurrences are fetched from the TanHub `occurrences` API for the taxon and region. Clicking a tetrad raises a `tetrad-clicked` event (used by `records-table`). Requires D3 and BRC Atlas (plus Leaflet for Leaflet maps) before Tanvis.
