@@ -308,6 +308,26 @@ describe('renderNewSpeciesTable', () => {
     expect(String(fetchMock.mock.calls[0][0])).not.toContain('geographic_region_identifier%5Beq%5D');
   });
 
+  it('uppercases named regions in taxon-stats requests', async () => {
+    window.Tabulator = createMockTabulator();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] })
+    });
+
+    const element = document.createElement('div');
+    renderNewSpeciesTable(element, {
+      type: 'new-species-table',
+      startDate: '2025-01-01',
+      endDate: '2025-12-31',
+      region: 'mb'
+    });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('higher_geography_identifier%5Beq%5D=MB');
+  });
+
   it('re-renders the visible rows on language-change without refetching', async () => {
     const setDataCalls = [];
     window.Tabulator = function Tabulator(container, options) {

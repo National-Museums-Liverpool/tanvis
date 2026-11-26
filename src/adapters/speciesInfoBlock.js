@@ -1,6 +1,7 @@
 import { clearElement } from '../utils/dom.js';
 import { subscribeToControl, getLatestControlEvent } from '../controls/controlBus.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
+import { formatRegionLabel } from '../utils/region.js';
 import { createApiError, normalizeErrorMessage, parseJsonSafe } from '../utils/apiError.js';
 import { createVisStatusReporter } from '../utils/visStatus.js';
 import { logApiRequest } from '../utils/apiRequest.js';
@@ -506,16 +507,7 @@ function getRowSortKey(row) {
 }
 
 function formatVcLabel(vcValue) {
-  if (vcValue === undefined || vcValue === null || vcValue === '' || vcValue === 'null') {
-    return 'all VCs';
-  }
-
-  const normalized = String(vcValue).trim();
-  if (/^vc\d+$/i.test(normalized)) {
-    return normalized.toLowerCase();
-  }
-
-  return `vc${normalized}`;
+  return formatRegionLabel(vcValue === 'null' ? '' : vcValue);
 }
 
 function resolveRowVcValue(row) {

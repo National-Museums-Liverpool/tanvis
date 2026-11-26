@@ -44,6 +44,29 @@ describe('parseOptions', () => {
     expect(parseOptions(vc59Element).region).toBe(59);
   });
 
+  it.each([
+    ['gmlrc', 'GMLRC'],
+    ['lern', 'LERN'],
+    ['mb', 'MB'],
+    ['record', 'RECORD']
+  ])('normalizes the %s region attribute to %s', (region, expected) => {
+    const element = document.createElement('div');
+    element.dataset.visType = 'species-map';
+    element.dataset.visRegion = region;
+
+    expect(parseOptions(element).region).toBe(expected);
+  });
+
+  it('parses the control-block region options and defaults to the VC set', () => {
+    const element = document.createElement('div');
+    element.dataset.visType = 'control-block';
+
+    expect(parseOptions(element).regions).toBe('vc-58 vc-59 vc-60 vc-all');
+
+    element.dataset.visRegions = 'vc-59 gmlrc lern mb record';
+    expect(parseOptions(element).regions).toBe('vc-59 gmlrc lern mb record');
+  });
+
   it('does not default to a supported vis-type when data-vis-type is missing', () => {
     const element = document.createElement('div');
 

@@ -7,6 +7,7 @@ import { resolveApiBase } from '../config/apiBase.js';
 import { logApiRequest } from '../utils/apiRequest.js';
 import { resolveRegionSelectionKey } from './map/common.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
+import { getRegionApiIdentifier, formatRegionLabel } from '../utils/region.js';
 import { parseTaxonGroupDisplayNames } from '../utils/taxonGroupLabels.js';
 
 const TAXON_STATS_RESOURCE = 'taxon-stats';
@@ -219,25 +220,7 @@ function refreshSummary(element, labelMode) {
 }
 
 function formatTableRegionLabel(region) {
-  const normalizedRegion = normalizeRegionContractValue(region);
-  if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-    return 'all VCs';
-  }
-
-  if (typeof normalizedRegion === 'number') {
-    return `vc${normalizedRegion}`;
-  }
-
-  const candidate = String(normalizedRegion).trim().toLowerCase();
-  if (/^vc\d+$/.test(candidate)) {
-    return candidate;
-  }
-
-  if (/^\d+$/.test(candidate)) {
-    return `vc${candidate}`;
-  }
-
-  return candidate;
+  return formatRegionLabel(region);
 }
 
 function createTableContainer({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -462,21 +445,7 @@ async function fetchTaxonGroupsMap(apiBase) {
 }
 
 function regionToHigherGeographyIdentifier(region) {
-  const normalizedRegion = normalizeRegionContractValue(region);
-
-  if (normalizedRegion === 58) {
-    return 58;
-  }
-
-  if (normalizedRegion === 59) {
-    return 59;
-  }
-
-  if (normalizedRegion === 60) {
-    return 60;
-  }
-
-  return undefined;
+  return getRegionApiIdentifier(region);
 }
 
 function clearControlSubscription(element) {

@@ -33,6 +33,7 @@ export function createControlBlockAdapter() {
         createRegionControls({
           element,
           selectedValue: config.region,
+          regions: config.regions,
           body,
           onRegionChange: (value) => {
             publishControlEvent(element.id, {
@@ -69,7 +70,7 @@ export function createControlBlockAdapter() {
       if (visibleControls.has('region')) {
         publishControlEvent(element.id, {
           type: 'region-change',
-          region: normalizeRegionContractValue(config.region)
+          region: normalizeRegionContractValue(element.dataset.visRegion)
         });
       }
     }

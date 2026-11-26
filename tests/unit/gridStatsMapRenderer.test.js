@@ -176,6 +176,35 @@ describe('renderGridStatsMap', () => {
     controlElement.remove();
   });
 
+  it('uppercases named regions in grid stats queries', async () => {
+    const requestedUrls = [];
+    window.brcatlas = {
+      svgMap: () => ({ setMapType() {}, redrawMap() {} })
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      requestedUrls.push(new URL(url));
+      return {
+        ok: true,
+        json: async () => ({ data: [] })
+      };
+    });
+
+    const element = document.createElement('div');
+    renderGridStatsMap(element, {
+      type: 'grid-stats-map',
+      mapType: 'static',
+      region: 'lern',
+      gridStatsType: 'species'
+    });
+
+    await vi.waitFor(() => {
+      expect(requestedUrls.some((url) => url.pathname.endsWith('/grid-square-stats'))).toBe(true);
+    });
+
+    const requestUrl = requestedUrls.find((url) => url.pathname.endsWith('/grid-square-stats'));
+    expect(requestUrl.searchParams.get('higher_geography_identifier[in]')).toBe('LERN');
+  });
+
   it('supports mapType switch with initial static render and toggles to leaflet without refetching', async () => {
     const svgMapCalls = [];
     const leafletMapCalls = [];

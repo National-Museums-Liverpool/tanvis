@@ -1,3 +1,5 @@
+import { DEFAULT_CONTROL_REGION_VALUES, REGION_ATTRIBUTE_VALUES, normalizeRegionContractValue } from '../utils/region.js';
+
 const KNOWN_VIS_TYPES = [
   'control-block',
   'species-identifier',
@@ -309,6 +311,34 @@ const RULES = {
     defaultValue: 'region groups language species',
     info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, language, species.`
   }),
+  regions: createRule({
+    key: 'regions',
+    datasetName: 'visRegions',
+    parseAndValidate: (value, dataset, config, element, rule) => {
+      const ret = { value: undefined, error: undefined, message: undefined };
+      const missing = requiredButMissing(value, dataset, config, element, rule);
+      if (missing) {
+        return missing;
+      }
+
+      if (typeof value === 'undefined' || value === null || value === '') {
+        ret.value = rule.defaultValue;
+        return ret;
+      }
+
+      const regions = value.split(/\s+/).map((region) => region.trim()).filter(Boolean);
+      if (regions.some((region) => !REGION_ATTRIBUTE_VALUES.includes(region))) {
+        ret.error = true;
+        ret.message = infoString(value, rule);
+        return ret;
+      }
+
+      ret.value = [...new Set(regions)].join(' ');
+      return ret;
+    },
+    defaultValue: DEFAULT_CONTROL_REGION_VALUES.join(' '),
+    info: `The space-separated region values to offer in this control block.`
+  }),
   showDataOptsToggle: createRule({
     key: 'showDataOptsToggle',
     datasetName: 'visShowDataOptsToggle',
@@ -481,20 +511,13 @@ const RULES = {
       if (ret.error) {
         return ret;
       }
-      if (ret.value === 'vc-all') {
-        ret.value = '';
-      } else if (typeof ret.value === 'string' && /^vc-\d+$/.test(ret.value)) {
-        ret.value = parseInt(ret.value.substring(3), 10);
-      } else {
-        ret.error = true;
-        ret.message = infoString(value, rule);
-      }
+      ret.value = normalizeRegionContractValue(ret.value);
       return ret;
     },
-    allowedValues: ['vc-58', 'vc-59', 'vc-60', 'vc-all'],
+    allowedValues: REGION_ATTRIBUTE_VALUES,
     defaultValue: 'vc-all',
     info: `The geographic region to visualize. This can be one of the following values: 
-      'vc-58', 'vc-59', 'vc-60' or 'vc-all'. 
+      'vc-58', 'vc-59', 'vc-60', 'vc-all', 'gmlrc', 'lern', 'mb' or 'record'. 
       Note that if a control block is linked to this visualisation, the region will be determined by 
       the control block selection and this attribute will be ignored.`
   }),
@@ -795,7 +818,7 @@ const RULES = {
 // Add the new data attributes for control-block.
 
 const VIS_TYPE_RULE_SETS = {
-  'control-block': ['region', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
+  'control-block': ['region', 'regions', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
   'species-identifier': ['taxonId'],
   'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
   'data-providers': ['providerSource', 'fontSize', 'providerStyle'],

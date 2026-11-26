@@ -6,6 +6,7 @@ import { resolveApiBase } from '../config/apiBase.js';
 import { fetchJson, getListData, resolveResourceUrl } from '../utils/api.js';
 import { applyTaxonOccurrenceFilter, fetchTaxonInfo } from '../utils/taxonOccurrenceQuery.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
+import { formatRegionLabel } from '../utils/region.js';
 
 const OCCURRENCES_RESOURCE = 'occurrences';
 const DEFAULT_PAGE_SIZE = 10;
@@ -248,25 +249,7 @@ function refreshSummary(element) {
 }
 
 function formatTableRegionLabel(region) {
-  const normalizedRegion = normalizeRegionContractValue(region);
-  if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-    return 'all VCs';
-  }
-
-  if (typeof normalizedRegion === 'number') {
-    return `vc${normalizedRegion}`;
-  }
-
-  const candidate = String(normalizedRegion).trim().toLowerCase();
-  if (/^vc\d+$/.test(candidate)) {
-    return candidate;
-  }
-
-  if (/^\d+$/.test(candidate)) {
-    return `vc${candidate}`;
-  }
-
-  return candidate;
+  return formatRegionLabel(region);
 }
 
 // Columns are not fixed since the table shows whatever attributes the occurrences API returns.

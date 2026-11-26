@@ -9,6 +9,102 @@
     return Array.from(root.querySelectorAll(selector));
   }
 
+  const REGION_ATTRIBUTE_VALUES = [
+    'vc-58',
+    'vc-59',
+    'vc-60',
+    'vc-all',
+    'gmlrc',
+    'lern',
+    'mb',
+    'record'
+  ];
+
+  const DEFAULT_CONTROL_REGION_VALUES = [
+    'vc-58',
+    'vc-59',
+    'vc-60',
+    'vc-all'
+  ];
+
+  const VICE_COUNTY_NUMBERS = new Set([58, 59, 60]);
+  const API_REGION_CODES = new Set(['GMLRC', 'LERN', 'MB', 'RECORD']);
+
+  function normalizeRegionContractValue(value) {
+    if (value === '' || value === undefined || value === null) {
+      return '';
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed || trimmed === 'vc-all' || trimmed === 'all') {
+        return '';
+      }
+
+      if (/^vc-\d+$/.test(trimmed)) {
+        return Number.parseInt(trimmed.substring(3), 10);
+      }
+
+      if (/^\d+$/.test(trimmed)) {
+        return Number.parseInt(trimmed, 10);
+      }
+
+      const regionCode = trimmed.toUpperCase();
+      if (API_REGION_CODES.has(regionCode)) {
+        return regionCode;
+      }
+    }
+
+    return value;
+  }
+
+  function getRegionApiIdentifier(value) {
+    const normalized = normalizeRegionContractValue(value);
+    if (typeof normalized === 'number' && VICE_COUNTY_NUMBERS.has(normalized)) {
+      return normalized;
+    }
+
+    if (typeof normalized === 'string' && API_REGION_CODES.has(normalized)) {
+      return normalized;
+    }
+
+    return undefined;
+  }
+
+  function formatRegionLabel(value) {
+    const normalized = normalizeRegionContractValue(value);
+    if (normalized === '') {
+      return 'all VCs';
+    }
+
+    if (typeof normalized === 'number') {
+      return `vc${normalized}`;
+    }
+
+    if (typeof normalized === 'string') {
+      if (API_REGION_CODES.has(normalized)) {
+        return normalized;
+      }
+
+      const candidate = normalized.trim();
+      if (/^vc\d+$/i.test(candidate)) {
+        return candidate.toLowerCase();
+      }
+
+      if (/^\d+$/.test(candidate)) {
+        return `vc${candidate}`;
+      }
+
+      return candidate;
+    }
+
+    return String(normalized);
+  }
+
   const KNOWN_VIS_TYPES = [
     'control-block',
     'species-identifier',
@@ -320,6 +416,34 @@
       defaultValue: 'region groups language species',
       info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, language, species.`
     }),
+    regions: createRule({
+      key: 'regions',
+      datasetName: 'visRegions',
+      parseAndValidate: (value, dataset, config, element, rule) => {
+        const ret = { value: undefined, error: undefined, message: undefined };
+        const missing = requiredButMissing(value, dataset, config, element, rule);
+        if (missing) {
+          return missing;
+        }
+
+        if (typeof value === 'undefined' || value === null || value === '') {
+          ret.value = rule.defaultValue;
+          return ret;
+        }
+
+        const regions = value.split(/\s+/).map((region) => region.trim()).filter(Boolean);
+        if (regions.some((region) => !REGION_ATTRIBUTE_VALUES.includes(region))) {
+          ret.error = true;
+          ret.message = infoString(value, rule);
+          return ret;
+        }
+
+        ret.value = [...new Set(regions)].join(' ');
+        return ret;
+      },
+      defaultValue: DEFAULT_CONTROL_REGION_VALUES.join(' '),
+      info: `The space-separated region values to offer in this control block.`
+    }),
     showDataOptsToggle: createRule({
       key: 'showDataOptsToggle',
       datasetName: 'visShowDataOptsToggle',
@@ -491,20 +615,13 @@
         if (ret.error) {
           return ret;
         }
-        if (ret.value === 'vc-all') {
-          ret.value = '';
-        } else if (typeof ret.value === 'string' && /^vc-\d+$/.test(ret.value)) {
-          ret.value = parseInt(ret.value.substring(3), 10);
-        } else {
-          ret.error = true;
-          ret.message = infoString(value, rule);
-        }
+        ret.value = normalizeRegionContractValue(ret.value);
         return ret;
       },
-      allowedValues: ['vc-58', 'vc-59', 'vc-60', 'vc-all'],
+      allowedValues: REGION_ATTRIBUTE_VALUES,
       defaultValue: 'vc-all',
       info: `The geographic region to visualize. This can be one of the following values: 
-      'vc-58', 'vc-59', 'vc-60' or 'vc-all'. 
+      'vc-58', 'vc-59', 'vc-60', 'vc-all', 'gmlrc', 'lern', 'mb' or 'record'. 
       Note that if a control block is linked to this visualisation, the region will be determined by 
       the control block selection and this attribute will be ignored.`
     }),
@@ -805,7 +922,7 @@
   // Add the new data attributes for control-block.
 
   const VIS_TYPE_RULE_SETS = {
-    'control-block': ['region', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
+    'control-block': ['region', 'regions', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
     'species-identifier': ['taxonId'],
     'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
     'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
@@ -1787,33 +1904,6 @@ div[data-tanvis-controls="species-selector"] {
     return group;
   }
 
-  function normalizeRegionContractValue(value) {
-    if (value === '' || value === undefined || value === null) {
-      return '';
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string') {
-      const trimmed = value.trim();
-      if (!trimmed || trimmed === 'vc-all' || trimmed === 'all') {
-        return '';
-      }
-
-      if (/^vc-\d+$/.test(trimmed)) {
-        return Number.parseInt(trimmed.substring(3), 10);
-      }
-
-      if (/^\d+$/.test(trimmed)) {
-        return Number.parseInt(trimmed, 10);
-      }
-    }
-
-    return value;
-  }
-
   function normalizeRegionSelectionValue(value) {
     const normalized = normalizeRegionContractValue(value);
     if (normalized === '') {
@@ -1823,14 +1913,38 @@ div[data-tanvis-controls="species-selector"] {
     return String(normalized);
   }
 
-  const regionOptions = [
-    { label: 'vc58', value: '58' },
-    { label: 'vc59', value: '59' },
-    { label: 'vc60', value: '60' },
-    { label: 'all', value: '' }
-  ];
+  function createRegionOptions(regions) {
+    const values = Array.isArray(regions)
+      ? regions
+      : typeof regions === 'string'
+        ? regions.split(/\s+/)
+        : DEFAULT_CONTROL_REGION_VALUES;
+    const seen = new Set();
+    const options = [];
 
-  function createRegionControls({ element, selectedValue, onRegionChange, body }) {
+    for (const value of values) {
+      const regionValue = typeof value === 'string' ? value.trim().toLowerCase() : '';
+      if (!REGION_ATTRIBUTE_VALUES.includes(regionValue) || seen.has(regionValue)) {
+        continue;
+      }
+
+      seen.add(regionValue);
+      const normalized = normalizeRegionContractValue(regionValue);
+      if (normalized === '') {
+        options.push({ label: 'all', value: '' });
+      } else if (typeof normalized === 'number') {
+        options.push({ label: `vc${normalized}`, value: String(normalized) });
+      } else {
+        options.push({ label: normalized, value: normalized });
+      }
+    }
+
+    return options.length > 0 ? options : createRegionOptions(DEFAULT_CONTROL_REGION_VALUES);
+  }
+
+  createRegionOptions(DEFAULT_CONTROL_REGION_VALUES);
+
+  function createRegionControls({ element, selectedValue, regions, onRegionChange, body }) {
     const targetBody = body || createControlsPanel({
       label: 'Data options',
       ariaLabel: 'Toggle map controls'
@@ -1841,10 +1955,20 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     const groupName = element?.id ? `${element.id}-region` : 'tanvis-control-block-region';
+    const items = createRegionOptions(regions);
+    const requestedValue = normalizeRegionSelectionValue(selectedValue);
+    const selectedOption = items.find((item) => item.value === requestedValue)
+      || items.find((item) => item.value === '')
+      || items[0];
+    const selectedRegion = normalizeRegionContractValue(selectedOption?.value ?? '');
+    if (element?.dataset) {
+      element.dataset.visRegion = selectedRegion === '' ? '' : String(selectedRegion);
+    }
+
     const group = createRadioGroup({
       name: groupName,
-      selectedValue: normalizeRegionSelectionValue(selectedValue),
-      items: regionOptions,
+      selectedValue: selectedOption?.value ?? '',
+      items,
       onChange: (value) => {
         const normalizedRegion = normalizeRegionContractValue(value);
 
@@ -2083,11 +2207,12 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function resolveRegionSelectionKey(region) {
-    if (region === '') {
-      return 'vc-all';
+    const normalizedRegion = normalizeRegionContractValue(region);
+    if (typeof normalizedRegion === 'number') {
+      return `vc-${normalizedRegion}`;
     }
 
-    return `vc-${region}`;
+    return 'vc-all';
   }
 
   function getRegionBounds(region) {
@@ -3046,6 +3171,7 @@ div[data-tanvis-controls="species-selector"] {
           createRegionControls({
             element,
             selectedValue: config.region,
+            regions: config.regions,
             body,
             onRegionChange: (value) => {
               publishControlEvent(element.id, {
@@ -3082,7 +3208,7 @@ div[data-tanvis-controls="species-selector"] {
         if (visibleControls.has('region')) {
           publishControlEvent(element.id, {
             type: 'region-change',
-            region: normalizeRegionContractValue(config.region)
+            region: normalizeRegionContractValue(element.dataset.visRegion)
           });
         }
       }
@@ -3598,25 +3724,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel$3(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   function createTableContainer$3({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -3840,21 +3948,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToHigherGeographyIdentifier$2(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function clearControlSubscription$6(element) {
@@ -4177,25 +4271,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel$2(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   function createTableContainer$2({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -4424,21 +4500,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToHigherGeographyIdentifier$1(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function clearControlSubscription$5(element) {
@@ -4734,25 +4796,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel$1(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   function createTableContainer$1({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -4977,21 +5021,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToHigherGeographyIdentifier(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function clearControlSubscription$4(element) {
@@ -5418,25 +5448,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   // Columns are not fixed since the table shows whatever attributes the occurrences API returns.
@@ -7008,7 +7020,7 @@ div[data-tanvis-controls="species-selector"] {
     while (true) {
       const pageUrl = new URL(resourceUrl.toString());
       pageUrl.searchParams.set('include', 'geographic-region');
-      if (Number.isFinite(geographicRegionIdentifier)) {
+      if (geographicRegionIdentifier !== undefined) {
         pageUrl.searchParams.set('higher_geography_identifier[in]', String(geographicRegionIdentifier));
       }
       pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT$2));
@@ -7073,21 +7085,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToGeographicRegionIdentifier(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function getEffectiveRegion$1(config) {
@@ -7655,16 +7653,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTemporalRegionLabel(region) {
-    if (region === undefined || region === null || region === '') {
-      return 'all VCs';
-    }
-
-    const normalized = String(region).trim();
-    if (/^vc\d+$/i.test(normalized)) {
-      return normalized.toLowerCase();
-    }
-
-    return `vc${normalized}`;
+    return formatRegionLabel(region);
   }
 
   function transformTemporalYearChartData(chartRecords, temporalStatsType = 'records') {
@@ -8783,16 +8772,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatVcLabel(vcValue) {
-    if (vcValue === undefined || vcValue === null || vcValue === '' || vcValue === 'null') {
-      return 'all VCs';
-    }
-
-    const normalized = String(vcValue).trim();
-    if (/^vc\d+$/i.test(normalized)) {
-      return normalized.toLowerCase();
-    }
-
-    return `vc${normalized}`;
+    return formatRegionLabel(vcValue === 'null' ? '' : vcValue);
   }
 
   function resolveRowVcValue(row) {

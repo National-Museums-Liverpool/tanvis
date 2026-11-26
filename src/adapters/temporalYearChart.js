@@ -7,6 +7,7 @@ import { D3_DEPENDENCY_MESSAGE } from '../utils/colourMapDots.js';
 import { createRadioGroup } from '../controls/radioGroup.js';
 import { subscribeToControl } from '../controls/controlBus.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
+import { formatRegionLabel } from '../utils/region.js';
 import { ensureSharedStyles } from '../styles/sharedStyles.js';
 
 // Adapter for Tanvis temporal year charts backed by BRC Charts.
@@ -463,16 +464,7 @@ function resolveTemporalMetric(temporalStatsType, config) {
 }
 
 function formatTemporalRegionLabel(region) {
-  if (region === undefined || region === null || region === '') {
-    return 'all VCs';
-  }
-
-  const normalized = String(region).trim();
-  if (/^vc\d+$/i.test(normalized)) {
-    return normalized.toLowerCase();
-  }
-
-  return `vc${normalized}`;
+  return formatRegionLabel(region);
 }
 
 function transformTemporalYearChartData(chartRecords, temporalStatsType = 'records') {

@@ -193,6 +193,42 @@ describe('species map redraw flow', () => {
     expect(occurrencesUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('58');
   });
 
+  it('uppercases named regions in occurrence queries and uses the all-VC map assets', async () => {
+    const mapOptions = [];
+    window.brcatlas = {
+      svgMap: (options) => {
+        mapOptions.push(options);
+        return { setMapType() {}, redrawMap() {} };
+      }
+    };
+    const requestedUrls = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const parsedUrl = new URL(url);
+      requestedUrls.push(parsedUrl);
+      return {
+        ok: true,
+        json: async () => parsedUrl.pathname.endsWith('/taxa/ABC123')
+          ? { data: { taxon_rank__rank: 'Species', taxon__scientific_name: 'Test species' } }
+          : { data: [] }
+      };
+    });
+
+    const element = document.createElement('div');
+    renderSpeciesMap(element, {
+      type: 'species-map',
+      region: 'gmlrc',
+      taxonId: 'ABC123'
+    });
+
+    await vi.waitFor(() => {
+      expect(requestedUrls.some((url) => url.pathname.endsWith('/occurrences'))).toBe(true);
+    });
+
+    const occurrencesUrl = requestedUrls.find((url) => url.pathname.endsWith('/occurrences'));
+    expect(occurrencesUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('GMLRC');
+    expect(mapOptions[0].transOptsKey).toBe('vc-all');
+  });
+
   it('switches the map to the occurrences type and redraws it', () => {
     const calls = [];
     const map = {

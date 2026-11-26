@@ -5,6 +5,7 @@ import { createVisStatusReporter } from '../utils/visStatus.js';
 import { renderLeafletAtlasMap } from './map/leafletBackend.js';
 import { renderStaticAtlasMap } from './map/staticBackend.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
+import { getRegionApiIdentifier } from '../utils/region.js';
 import { createRadioGroup } from '../controls/radioGroup.js';
 import { ensureSharedStyles } from '../styles/sharedStyles.js';
 import {
@@ -313,7 +314,7 @@ async function fetchGridSquareStats({ apiBase, geographicRegionIdentifier }) {
   while (true) {
     const pageUrl = new URL(resourceUrl.toString());
     pageUrl.searchParams.set('include', 'geographic-region');
-    if (Number.isFinite(geographicRegionIdentifier)) {
+    if (geographicRegionIdentifier !== undefined) {
       pageUrl.searchParams.set('higher_geography_identifier[in]', String(geographicRegionIdentifier));
     }
     pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT));
@@ -378,21 +379,7 @@ function getListData(payload) {
 }
 
 function regionToGeographicRegionIdentifier(region) {
-  const normalizedRegion = normalizeRegionContractValue(region);
-
-  if (normalizedRegion === 58) {
-    return 58;
-  }
-
-  if (normalizedRegion === 59) {
-    return 59;
-  }
-
-  if (normalizedRegion === 60) {
-    return 60;
-  }
-
-  return undefined;
+  return getRegionApiIdentifier(region);
 }
 
 function getEffectiveRegion(config) {

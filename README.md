@@ -84,7 +84,7 @@ The authoritative list of attributes, defaults and descriptions for each rendere
 ### Common behaviour
 
 - **API base**: all renderers use `window.Tanvis.config.apiBase` if set, otherwise `https://tanhub.northwestinvertebrates.org.uk/api/v1`.
-- **Region**: `data-vis-region` is one of `vc-58`, `vc-59`, `vc-60`, `vc-all` (default `vc-all`).
+- **Region**: `data-vis-region` accepts `vc-58`, `vc-59`, `vc-60`, `vc-all`, `gmlrc`, `lern`, `mb` or `record` (default `vc-all`). The four named TanHub regions are normalized to uppercase in API requests.
 - **Control block**: `data-vis-control="<id>"` subscribes a visualisation to a `control-block` element with that id. The control block's current selection takes precedence over the visualisation's own `data-vis-region`, `data-vis-groupid` and `data-vis-language`, both initially and on later changes. Controls communicate with `region-change`, `taxon-group-change` and `language-change` events.
 - **Taxon source**: `data-vis-taxon-id-source="<id>"` subscribes a taxon-based visualisation to `taxon-identified` events (`detail.speciesId`) raised by another element - a `species-identifier`, a table (on row click) or a control block species search. `data-vis-taxonid` sets the initial taxon.
 - **Sizing**: `data-vis-expand` (`true`/`false`), `data-vis-width` and `data-vis-height` (pixels) are available on maps, the chart and the image.
@@ -92,7 +92,7 @@ The authoritative list of attributes, defaults and descriptions for each rendere
 
 ### Control Block (`control-block`)
 
-Attributes: `data-vis-region`, `data-vis-groupid`, `data-vis-language` (`scientific`/`vernacular`), `data-vis-control-elements` (space-separated subset of `region groups language species`, default all four), `data-vis-show-data-opts-toggle` and `data-vis-show-data-opts-expanded` (both default `true`).
+Attributes: `data-vis-region`, `data-vis-regions` (space-separated region options; default `vc-58 vc-59 vc-60 vc-all`), `data-vis-groupid`, `data-vis-language` (`scientific`/`vernacular`), `data-vis-control-elements` (space-separated subset of `region groups language species`, default all four), `data-vis-show-data-opts-toggle` and `data-vis-show-data-opts-expanded` (both default `true`). Vice-counties are labelled `vc58`, `vc59` and `vc60`; the new named regions are labelled in uppercase.
 
 The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`; Scientific/Vernacular radio buttons switch the labels between the `title` and `friendly` fields) and a species search. The section can be collapsed with the data options toggle.
 

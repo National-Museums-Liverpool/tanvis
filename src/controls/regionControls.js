@@ -1,32 +1,8 @@
 import { createControlsPanel } from './panel.js';
 import { createRadioGroup } from './radioGroup.js';
+import { DEFAULT_CONTROL_REGION_VALUES, REGION_ATTRIBUTE_VALUES, normalizeRegionContractValue } from '../utils/region.js';
 
-export function normalizeRegionContractValue(value) {
-  if (value === '' || value === undefined || value === null) {
-    return '';
-  }
-
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed || trimmed === 'vc-all' || trimmed === 'all') {
-      return '';
-    }
-
-    if (/^vc-\d+$/.test(trimmed)) {
-      return Number.parseInt(trimmed.substring(3), 10);
-    }
-
-    if (/^\d+$/.test(trimmed)) {
-      return Number.parseInt(trimmed, 10);
-    }
-  }
-
-  return value;
-}
+export { normalizeRegionContractValue };
 
 function normalizeRegionSelectionValue(value) {
   const normalized = normalizeRegionContractValue(value);
@@ -37,14 +13,38 @@ function normalizeRegionSelectionValue(value) {
   return String(normalized);
 }
 
-export const regionOptions = [
-  { label: 'vc58', value: '58' },
-  { label: 'vc59', value: '59' },
-  { label: 'vc60', value: '60' },
-  { label: 'all', value: '' }
-];
+function createRegionOptions(regions) {
+  const values = Array.isArray(regions)
+    ? regions
+    : typeof regions === 'string'
+      ? regions.split(/\s+/)
+      : DEFAULT_CONTROL_REGION_VALUES;
+  const seen = new Set();
+  const options = [];
 
-export function createRegionControls({ element, selectedValue, onRegionChange, body }) {
+  for (const value of values) {
+    const regionValue = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    if (!REGION_ATTRIBUTE_VALUES.includes(regionValue) || seen.has(regionValue)) {
+      continue;
+    }
+
+    seen.add(regionValue);
+    const normalized = normalizeRegionContractValue(regionValue);
+    if (normalized === '') {
+      options.push({ label: 'all', value: '' });
+    } else if (typeof normalized === 'number') {
+      options.push({ label: `vc${normalized}`, value: String(normalized) });
+    } else {
+      options.push({ label: normalized, value: normalized });
+    }
+  }
+
+  return options.length > 0 ? options : createRegionOptions(DEFAULT_CONTROL_REGION_VALUES);
+}
+
+export const regionOptions = createRegionOptions(DEFAULT_CONTROL_REGION_VALUES);
+
+export function createRegionControls({ element, selectedValue, regions, onRegionChange, body }) {
   const targetBody = body || createControlsPanel({
     label: 'Data options',
     ariaLabel: 'Toggle map controls'
@@ -55,10 +55,20 @@ export function createRegionControls({ element, selectedValue, onRegionChange, b
   }
 
   const groupName = element?.id ? `${element.id}-region` : 'tanvis-control-block-region';
+  const items = createRegionOptions(regions);
+  const requestedValue = normalizeRegionSelectionValue(selectedValue);
+  const selectedOption = items.find((item) => item.value === requestedValue)
+    || items.find((item) => item.value === '')
+    || items[0];
+  const selectedRegion = normalizeRegionContractValue(selectedOption?.value ?? '');
+  if (element?.dataset) {
+    element.dataset.visRegion = selectedRegion === '' ? '' : String(selectedRegion);
+  }
+
   const group = createRadioGroup({
     name: groupName,
-    selectedValue: normalizeRegionSelectionValue(selectedValue),
-    items: regionOptions,
+    selectedValue: selectedOption?.value ?? '',
+    items,
     onChange: (value) => {
       const normalizedRegion = normalizeRegionContractValue(value);
 

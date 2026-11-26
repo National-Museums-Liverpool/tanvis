@@ -422,6 +422,37 @@ describe('control block species selector', () => {
     expect(element.querySelector('input.tanvis-species-search-input')).toBeNull();
   });
 
+  it('offers configured regions with standard VC and uppercase named-region labels', () => {
+    const element = document.createElement('div');
+    element.id = 'custom-region-control';
+    document.body.appendChild(element);
+
+    const adapter = createControlBlockAdapter();
+    adapter.render(element, {
+      region: 'gmlrc',
+      regions: 'vc-59 gmlrc lern mb record',
+      controlElements: 'region'
+    });
+
+    const inputs = Array.from(element.querySelectorAll('input[type="radio"]'));
+    expect(inputs.map((input) => input.value)).toEqual(['59', 'GMLRC', 'LERN', 'MB', 'RECORD']);
+    expect(inputs.map((input) => input.parentElement.textContent)).toEqual([
+      'vc59',
+      'GMLRC',
+      'LERN',
+      'MB',
+      'RECORD'
+    ]);
+    expect(element.dataset.visRegion).toBe('GMLRC');
+
+    const recordInput = inputs.find((input) => input.value === 'RECORD');
+    recordInput.checked = true;
+    recordInput.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(element.dataset.visRegion).toBe('RECORD');
+    expect(getLatestControlEvent('custom-region-control')?.region).toBe('RECORD');
+  });
+
   it('hides only the language toggle buttons when data-vis-control-elements omits language', async () => {
     const element = document.createElement('div');
     element.id = 'vc-control';

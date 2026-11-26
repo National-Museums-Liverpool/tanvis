@@ -159,11 +159,12 @@ export function resizeExpandedMap(element, config, map) {
 }
 
 export function resolveRegionSelectionKey(region) {
-  if (region === '') {
-    return 'vc-all';
+  const normalizedRegion = normalizeRegionContractValue(region);
+  if (typeof normalizedRegion === 'number') {
+    return `vc-${normalizedRegion}`;
   }
 
-  return `vc-${region}`;
+  return 'vc-all';
 }
 
 export function getRegionBounds(region) {
