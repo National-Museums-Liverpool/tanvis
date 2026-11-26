@@ -65,6 +65,7 @@ Tanvis registers the following renderer types. Add an element with class `tanvis
 | `control-block` | A control block that allows users to set region (vice county), taxon group, language (vernacular or scientific) and species. Other visualisations can subscribe to this control and respond to user actions. |
 | `species-identifier` | Hidden element that supplies a taxon id to other visualisations. This provides a place where the taxon id can be set once and all visualisations on a page that subscribe to it, will respond to the value set. |
 | `species-map` | Distribution map for a single taxon. |
+| `data-providers` | Data providers for a linked species map. |
 | `grid-stats-map` | Map of grid-square statistics (species, records or rarity). |
 | `temporal-year-chart` | Bar or line chart showing records / squares per year for a taxon. |
 | `new-species-table` | Species recorded for the first time within a date range. |
@@ -130,6 +131,26 @@ Occurrences are fetched from the TanHub `occurrences` API for the taxon and regi
   data-vis-download-button="true"
   data-vis-dot-colour="viridis"
   data-vis-transformation="deciles"
+></div>
+```
+
+### Data Providers (`data-providers`)
+
+Attributes: `data-vis-provider-source` (the `id` of a `species-map` visualisation), optional `data-vis-font-size`, and `data-vis-provider-style` (`bullet` for a bulleted list or `comma` for a comma-separated list; default `comma`). The provider list updates when the linked species map emits new provider data.
+
+```html
+<div
+  id="species-map-1"
+  class="tanvis"
+  data-vis-type="species-map"
+  data-vis-taxonid="NBNORG0000008963"
+></div>
+<div
+  class="tanvis"
+  data-vis-type="data-providers"
+  data-vis-provider-source="species-map-1"
+  data-vis-font-size="14px"
+  data-vis-provider-style="bullet"
 ></div>
 ```
 

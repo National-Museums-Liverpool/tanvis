@@ -15,6 +15,21 @@ describe('parseOptions', () => {
     expect(parsed).not.toHaveProperty('source');
   });
 
+  it('parses the data provider source and font size attributes', () => {
+    const element = document.createElement('div');
+    element.dataset.visType = 'data-providers';
+    element.dataset.visProviderSource = 'species-map';
+    element.dataset.visFontSize = '18px';
+    element.dataset.visProviderStyle = 'bullet';
+
+    expect(parseOptions(element)).toMatchObject({
+      type: 'data-providers',
+      providerSource: 'species-map',
+      fontSize: '18px',
+      providerStyle: 'bullet'
+    });
+  });
+
   it('parses vice-county attributes to numeric identifiers for specific areas and empty string for vc-all', () => {
     const element = document.createElement('div');
     element.dataset.visType = 'species-map';

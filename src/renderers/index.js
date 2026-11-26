@@ -2,6 +2,7 @@ export { renderStaticMap } from './staticMap.js';
 export { renderLeafletMap } from './leafletMap.js';
 export { renderControlBlock } from './controlBlock.js';
 export { renderSpeciesIdentifier } from './speciesIdentifier.js';
+export { renderDataProviders } from './dataProviders.js';
 export { renderNewSpeciesTable } from './newSpeciesTable.js';
 export { renderIncreasingSpeciesTable } from './increasingSpeciesTable.js';
 export { renderSpeciesAbsentTable } from './speciesAbsentTable.js';

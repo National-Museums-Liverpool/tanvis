@@ -572,6 +572,50 @@ describe('species map redraw flow', () => {
     expect(requestedUrls.filter((url) => url.pathname.endsWith('/occurrences') && url.searchParams.get('taxon_identifier[eq]') === 'CACHE-TEST-TAXON')).toHaveLength(1);
   });
 
+  it('publishes unique data provider names alphabetically', async () => {
+    window.brcatlas = {
+      svgMap: () => ({
+        setMapType() {},
+        redrawMap() {}
+      })
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const parsedUrl = new URL(url);
+      return {
+        ok: true,
+        json: async () => parsedUrl.pathname.includes('/taxa/')
+          ? { data: { taxon_rank__rank: 'Species', taxon__scientific_name: 'Test species' } }
+          : {
+              data: [
+                { grid_ref_2km: 'SJ58D', data_provider_name: 'Zulu provider' },
+                { grid_ref_2km: 'SJ59D', data_provider_name: 'Alpha provider' },
+                { grid_ref_2km: 'SJ60D', data_provider_name: 'Zulu provider' },
+                { grid_ref_2km: 'SJ61D', data_provider_name: '  ' }
+              ]
+            }
+      };
+    });
+
+    const element = document.createElement('div');
+    const providerUpdates = [];
+    element.addEventListener('data-providers-updated', (event) => {
+      providerUpdates.push(event.detail.dataProviders);
+    });
+
+    renderSpeciesMap(element, {
+      type: 'species-map',
+      region: 'vc-58',
+      taxonId: 'PROVIDER-TEST-TAXON'
+    });
+
+    expect(element.__tanvisSpeciesMapDataProviders).toEqual([]);
+    await vi.waitFor(() => {
+      expect(element.__tanvisSpeciesMapDataProviders).toEqual(['Alpha provider', 'Zulu provider']);
+    });
+    expect(providerUpdates[0]).toEqual([]);
+    expect(providerUpdates[providerUpdates.length - 1]).toEqual(['Alpha provider', 'Zulu provider']);
+  });
+
   it('re-renders the species map after a linked table row selection', async () => {
     const mapTypeHandlers = {};
     const requestedSpecies = [];

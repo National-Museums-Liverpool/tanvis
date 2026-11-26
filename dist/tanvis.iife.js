@@ -13,6 +13,7 @@
     'control-block',
     'species-identifier',
     'species-map',
+    'data-providers',
     'new-species-table',
     'increasing-species-table',
     'species-absent-table',
@@ -353,6 +354,20 @@
       parseAndValidate: parseAndValidateBoolean,
       defaultValue: true,
       info: `Whether to show the license, if available, for the species image.`
+    }),
+    fontSize: createRule({
+      key: 'fontSize',
+      datasetName: 'visFontSize',
+      parseAndValidate: parseAndValidateString,
+      exampleValue: '8px',
+      info: `The font size to use for displaying data provider information. Any valid CSS font size value can be used.`
+    }),
+    providerSource: createRule({
+      key: 'providerSource',
+      datasetName: 'visProviderSource',
+      parseAndValidate: parseAndValidateString,
+      exampleValue: 'my-species-map',
+      info: `The id of a species map visualisation to subscribe to for data provider events.`
     }),
     taxonIdSource: createRule({
       key: 'taxonIdSource',
@@ -776,6 +791,14 @@
       parseAndValidate: parseAndValidateBoolean,
       defaultValue: false,
       info: `Indicates whether the download button should be displayed.`
+    }),
+    providerStyle: createRule({
+      key: 'providerStyle',
+      datasetName: 'visProviderStyle',
+      allowedValues: ['bullet', 'comma'],
+      defaultValue: 'comma',
+      parseAndValidate: parseAndValidateSet,
+      info: `Specifies the style for the data provider display.`
     })
   };
 
@@ -785,6 +808,7 @@
     'control-block': ['region', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
     'species-identifier': ['taxonId'],
     'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
+    'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
     'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
     'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
     'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
@@ -815,6 +839,7 @@
     a control can be provided to switch between the two map types.
     The map can show dots for records, grid squares, or both. The map can also show VC boundaries 
     and (for static only) hectad grid lines.`,
+    'data-providers': `Displays the data providers that supplied records to a linked species map.`,
     'grid-stats-map': `A map showing grid-based statistics. It can be configured
     to display a classic atlas map ('static') or an interactive Leaflet map ('leaflet'). Alternatively,
     a control can be provided to switch between the two map types.
@@ -3167,6 +3192,142 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderSpeciesIdentifier(element, config) {
     speciesIdentifierAdapter.render(element, config);
+  }
+
+  const DATA_PROVIDERS_UPDATED_EVENT = 'data-providers-updated';
+
+  function createDataProvidersAdapter() {
+    return {
+      name: 'data-providers',
+      render(element, config) {
+        clearProviderSourceSubscription(element);
+
+        const status = createVisStatusReporter(element);
+        const content = ensureContentStructure$5(element);
+        content.replaceChildren();
+
+        const providerSourceId = normalizeValue$6(config?.providerSource)
+          || normalizeValue$6(element?.dataset?.visProviderSource);
+        if (!providerSourceId) {
+          status.showError('Set data-vis-provider-source to the id of a species map.');
+          return;
+        }
+
+        if (typeof document === 'undefined') {
+          status.showError('Cannot find the species map source outside a document.');
+          return;
+        }
+
+        const providerSource = document.getElementById(providerSourceId);
+        if (!providerSource) {
+          status.showError(`Species map source "${providerSourceId}" was not found.`);
+          return;
+        }
+
+        if (providerSource.dataset.visType !== 'species-map') {
+          status.showError(`Provider source "${providerSourceId}" must reference a species-map visualisation.`);
+          return;
+        }
+
+        const fontSize = normalizeValue$6(config?.fontSize);
+        const providerStyle = config?.providerStyle === 'bullet' ? 'bullet' : 'comma';
+        const onDataProvidersUpdated = (event) => {
+          const eventProviders = event?.detail?.dataProviders;
+          const dataProviders = Array.isArray(eventProviders)
+            ? eventProviders
+            : providerSource.__tanvisSpeciesMapDataProviders;
+          renderDataProviders$1(content, dataProviders, fontSize, providerStyle);
+        };
+
+        providerSource.addEventListener(DATA_PROVIDERS_UPDATED_EVENT, onDataProvidersUpdated);
+        element.__tanvisDataProvidersSourceCleanup = () => {
+          providerSource.removeEventListener(DATA_PROVIDERS_UPDATED_EVENT, onDataProvidersUpdated);
+        };
+
+        status.clear();
+        renderDataProviders$1(content, providerSource.__tanvisSpeciesMapDataProviders, fontSize, providerStyle);
+      }
+    };
+  }
+
+  function renderDataProviders$1(content, providers, fontSize, providerStyle) {
+    const doc = content.ownerDocument;
+    content.style.fontSize = fontSize;
+
+    const dataProviders = normalizeProviders(providers);
+    if (dataProviders.length === 0) {
+      const emptyState = doc.createElement('span');
+      emptyState.dataset.tanvisDataProviders = 'empty';
+      emptyState.textContent = 'No data providers available.';
+      content.replaceChildren(emptyState);
+      return;
+    }
+
+    if (providerStyle === 'bullet') {
+      const list = doc.createElement('ul');
+      list.dataset.tanvisDataProviders = 'list';
+
+      for (const provider of dataProviders) {
+        const item = doc.createElement('li');
+        item.textContent = provider;
+        list.appendChild(item);
+      }
+
+      content.replaceChildren(list);
+      return;
+    }
+
+    const commaList = doc.createElement('span');
+    commaList.dataset.tanvisDataProviders = 'comma';
+    commaList.textContent = dataProviders.join(', ');
+    content.replaceChildren(commaList);
+  }
+
+  function normalizeProviders(providers) {
+    if (!Array.isArray(providers)) {
+      return [];
+    }
+
+    return [...new Set(
+      providers
+        .filter((provider) => typeof provider === 'string')
+        .map((provider) => provider.trim())
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b));
+  }
+
+  function ensureContentStructure$5(element) {
+    if (element.__tanvisDataProvidersContent?.isConnected) {
+      return element.__tanvisDataProvidersContent;
+    }
+
+    clearElement(element);
+
+    const doc = element?.ownerDocument || document;
+    const content = doc.createElement('div');
+    content.dataset.tanvisDataProviders = 'content';
+    element.appendChild(content);
+    element.__tanvisDataProvidersContent = content;
+    return content;
+  }
+
+  function clearProviderSourceSubscription(element) {
+    const cleanup = element?.__tanvisDataProvidersSourceCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
+
+    delete element.__tanvisDataProvidersSourceCleanup;
+  }
+
+  function normalizeValue$6(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  const dataProvidersAdapter = createDataProvidersAdapter();
+
+  function renderDataProviders(element, config) {
+    dataProvidersAdapter.render(element, config);
   }
 
   const SAFE_PROTOCOLS = new Set(['http:', 'https:']);
@@ -5874,6 +6035,7 @@ div[data-tanvis-controls="species-selector"] {
         }
 
         const status = createVisStatusReporter(element);
+        updateSpeciesMapDataProviders(element, []);
         const existingMap = element.__tanvisSpeciesMapInstance;
         const shouldReuseExistingMap = Boolean(
           config.reuseExistingMap && existingMap && !config.forceCreateMap
@@ -6018,6 +6180,7 @@ div[data-tanvis-controls="species-selector"] {
 
         if (canReuseOccurrenceData) {
           element.__tanvisSpeciesRank = cachedOccurrenceContext.rank ?? null;
+          updateSpeciesMapDataProviders(element, cachedOccurrenceRows);
           try {
             applyOccurrenceDataToMap(map, cachedOccurrenceRows, {
               loadId,
@@ -6073,6 +6236,7 @@ div[data-tanvis-controls="species-selector"] {
 
             const occurrenceRows = Array.isArray(rows) ? rows : [];
             element.__tanvisSpeciesMapOccurrenceRows = occurrenceRows;
+            updateSpeciesMapDataProviders(element, occurrenceRows);
             element.__tanvisSpeciesMapOccurrenceContext = {
               apiBase,
               speciesCode,
@@ -6486,6 +6650,19 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     return rows;
+  }
+
+  function updateSpeciesMapDataProviders(element, rows) {
+    const dataProviders = [...new Set(
+      rows
+        .map((row) => typeof row?.data_provider_name === 'string' ? row.data_provider_name.trim() : '')
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b));
+
+    element.__tanvisSpeciesMapDataProviders = dataProviders;
+    element.dispatchEvent(new CustomEvent('data-providers-updated', {
+      detail: { dataProviders }
+    }));
   }
 
   function createOccurrenceData(rows = [], opacity = 1, options = {}) {
@@ -9425,6 +9602,7 @@ div[data-tanvis-controls="species-selector"] {
 
     registerRenderer('control-block', renderControlBlock);
     registerRenderer('species-identifier', renderSpeciesIdentifier);
+    registerRenderer('data-providers', renderDataProviders);
     registerRenderer('new-species-table', renderNewSpeciesTable);
     registerRenderer('increasing-species-table', renderIncreasingSpeciesTable);
     registerRenderer('species-absent-table', renderSpeciesAbsentTable);

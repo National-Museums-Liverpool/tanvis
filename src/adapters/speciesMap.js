@@ -71,6 +71,7 @@ export function createSpeciesMapAdapter() {
       }
 
       const status = createVisStatusReporter(element);
+      updateSpeciesMapDataProviders(element, []);
       const existingMap = element.__tanvisSpeciesMapInstance;
       const shouldReuseExistingMap = Boolean(
         config.reuseExistingMap && existingMap && !config.forceCreateMap
@@ -215,6 +216,7 @@ export function createSpeciesMapAdapter() {
 
       if (canReuseOccurrenceData) {
         element.__tanvisSpeciesRank = cachedOccurrenceContext.rank ?? null;
+        updateSpeciesMapDataProviders(element, cachedOccurrenceRows);
         try {
           applyOccurrenceDataToMap(map, cachedOccurrenceRows, {
             loadId,
@@ -270,6 +272,7 @@ export function createSpeciesMapAdapter() {
 
           const occurrenceRows = Array.isArray(rows) ? rows : [];
           element.__tanvisSpeciesMapOccurrenceRows = occurrenceRows;
+          updateSpeciesMapDataProviders(element, occurrenceRows);
           element.__tanvisSpeciesMapOccurrenceContext = {
             apiBase,
             speciesCode,
@@ -683,6 +686,19 @@ async function fetchSpeciesOccurrences({ apiBase, speciesCode, region, taxonInfo
   }
 
   return rows;
+}
+
+function updateSpeciesMapDataProviders(element, rows) {
+  const dataProviders = [...new Set(
+    rows
+      .map((row) => typeof row?.data_provider_name === 'string' ? row.data_provider_name.trim() : '')
+      .filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b));
+
+  element.__tanvisSpeciesMapDataProviders = dataProviders;
+  element.dispatchEvent(new CustomEvent('data-providers-updated', {
+    detail: { dataProviders }
+  }));
 }
 
 export function createOccurrenceData(rows = [], opacity = 1, options = {}) {

@@ -2,7 +2,7 @@
 // does not keep re-registering the same renderers.
 
 import { registerRenderer } from './registry.js';
-import { renderControlBlock, renderSpeciesIdentifier, renderNewSpeciesTable, renderIncreasingSpeciesTable, renderSpeciesAbsentTable, renderRecordsTable, renderSpeciesMap, renderGridStatsMap, renderTemporalYearChart, renderSpeciesNameBlock, renderSpeciesRemarksBlock, renderSpeciesInfoBlock, renderSpeciesTaxonomyBlock, renderSpeciesImage, renderHelpBlock, renderGeneralInfoBlock } from '../renderers/index.js';
+import { renderControlBlock, renderSpeciesIdentifier, renderDataProviders, renderNewSpeciesTable, renderIncreasingSpeciesTable, renderSpeciesAbsentTable, renderRecordsTable, renderSpeciesMap, renderGridStatsMap, renderTemporalYearChart, renderSpeciesNameBlock, renderSpeciesRemarksBlock, renderSpeciesInfoBlock, renderSpeciesTaxonomyBlock, renderSpeciesImage, renderHelpBlock, renderGeneralInfoBlock } from '../renderers/index.js';
 
 let defaultsRegistered = false;
 
@@ -13,6 +13,7 @@ export function registerDefaults() {
 
   registerRenderer('control-block', renderControlBlock);
   registerRenderer('species-identifier', renderSpeciesIdentifier);
+  registerRenderer('data-providers', renderDataProviders);
   registerRenderer('new-species-table', renderNewSpeciesTable);
   registerRenderer('increasing-species-table', renderIncreasingSpeciesTable);
   registerRenderer('species-absent-table', renderSpeciesAbsentTable);

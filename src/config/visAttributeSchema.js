@@ -2,6 +2,7 @@ const KNOWN_VIS_TYPES = [
   'control-block',
   'species-identifier',
   'species-map',
+  'data-providers',
   'new-species-table',
   'increasing-species-table',
   'species-absent-table',
@@ -342,6 +343,20 @@ const RULES = {
     parseAndValidate: parseAndValidateBoolean,
     defaultValue: true,
     info: `Whether to show the license, if available, for the species image.`
+  }),
+  fontSize: createRule({
+    key: 'fontSize',
+    datasetName: 'visFontSize',
+    parseAndValidate: parseAndValidateString,
+    exampleValue: '8px',
+    info: `The font size to use for displaying data provider information. Any valid CSS font size value can be used.`
+  }),
+  providerSource: createRule({
+    key: 'providerSource',
+    datasetName: 'visProviderSource',
+    parseAndValidate: parseAndValidateString,
+    exampleValue: 'my-species-map',
+    info: `The id of a species map visualisation to subscribe to for data provider events.`
   }),
   taxonIdSource: createRule({
     key: 'taxonIdSource',
@@ -766,6 +781,14 @@ const RULES = {
     parseAndValidate: parseAndValidateBoolean,
     defaultValue: false,
     info: `Indicates whether the download button should be displayed.`
+  }),
+  providerStyle: createRule({
+    key: 'providerStyle',
+    datasetName: 'visProviderStyle',
+    allowedValues: ['bullet', 'comma'],
+    defaultValue: 'comma',
+    parseAndValidate: parseAndValidateSet,
+    info: `Specifies the style for the data provider display.`
   })
 };
 
@@ -775,6 +798,7 @@ const VIS_TYPE_RULE_SETS = {
   'control-block': ['region', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
   'species-identifier': ['taxonId'],
   'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
+  'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
   'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
   'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
   'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
@@ -805,6 +829,7 @@ const VIS_TYPE_DESCRIPTIONS = {
     a control can be provided to switch between the two map types.
     The map can show dots for records, grid squares, or both. The map can also show VC boundaries 
     and (for static only) hectad grid lines.`,
+  'data-providers': `Displays the data providers that supplied records to a linked species map.`,
   'grid-stats-map': `A map showing grid-based statistics. It can be configured
     to display a classic atlas map ('static') or an interactive Leaflet map ('leaflet'). Alternatively,
     a control can be provided to switch between the two map types.
