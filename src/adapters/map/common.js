@@ -164,6 +164,13 @@ export function resolveRegionSelectionKey(region) {
     return `vc-${normalizedRegion}`;
   }
 
+  if (typeof normalizedRegion === 'string') {
+    const regionKey = normalizedRegion.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(transOptsSel, regionKey)) {
+      return regionKey;
+    }
+  }
+
   return 'vc-all';
 }
 

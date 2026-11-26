@@ -80,6 +80,32 @@ describe('renderStaticMap', () => {
     expect(svgMapCalls[0].boundaryGjson).toBe('data/vcs/simp-100/vc-58-100.geojson');
   });
 
+  it.each([
+    ['gmlrc', 'gmlrc-100.geojson'],
+    ['lern', 'lern-100.geojson'],
+    ['mb', 'mb-100.geojson'],
+    ['record', 'record-100.geojson']
+  ])('uses the %s boundary and hectad files', (region, boundaryFile) => {
+    const svgMapCalls = [];
+    window.brcatlas = {
+      svgMap: (options) => {
+        svgMapCalls.push(options);
+        return { redrawMap() {} };
+      }
+    };
+
+    renderStaticMap(document.createElement('div'), {
+      type: 'map',
+      region: region.toUpperCase()
+    });
+
+    expect(svgMapCalls).toHaveLength(1);
+    expect(svgMapCalls[0].transOptsKey).toBe(region);
+    expect(svgMapCalls[0].boundaryGjson).toBe(`data/vcs/simp-100/${boundaryFile}`);
+    expect(svgMapCalls[0].gridGjson).toBe(`data/vcs/hectad-grids/${region}-hectads.geojson`);
+    expect(svgMapCalls[0].transOptsSel[region].bounds).toBeDefined();
+  });
+
   it('passes calculated height but not width when width is provided', () => {
     const svgMapCalls = [];
 
@@ -252,6 +278,25 @@ describe('renderLeafletMap', () => {
     });
 
     expect(setViewCalls).toEqual([{ coords: [53.629982, -2.606334], zoom: 9 }]);
+  });
+
+  it('pans to the named region centroid on initial render', () => {
+    const setViewCalls = [];
+    window.brcatlas = {
+      leafletMap: () => ({
+        lmap: {
+          setView: (coords, zoom) => setViewCalls.push({ coords, zoom })
+        },
+        redrawMap: () => {}
+      })
+    };
+
+    renderLeafletMap(document.createElement('div'), {
+      type: 'leaflet-map',
+      region: 'GMLRC'
+    });
+
+    expect(setViewCalls).toEqual([{ coords: [53.506187, -2.319978], zoom: 9 }]);
   });
 
   it('passes width and calculated height when width is provided', () => {

@@ -60,5 +60,65 @@ export const transOptsSel = {
       lat: 53.988606,
       lon: -2.764047
     }
+  },
+  gmlrc: {
+    id: 'gmlrc',
+    caption: 'GMLRC',
+    initZoom: 9,
+    bounds: {
+      xmin: 348000,
+      ymin: 379000,
+      xmax: 409000,
+      ymax: 424000
+    },
+    centroid: {
+      lat: 53.506187,
+      lon: -2.319978
+    }
+  },
+  lern: {
+    id: 'lern',
+    caption: 'LERN',
+    initZoom: 9,
+    bounds: {
+      xmin: 296000,
+      ymin: 394000,
+      xmax: 402000,
+      ymax: 488000
+    },
+    centroid: {
+      lat: 53.860553,
+      lon: -2.776605
+    }
+  },
+  mb: {
+    id: 'mb',
+    caption: 'MB',
+    initZoom: 9,
+    bounds: {
+      xmin: 298000,
+      ymin: 377000,
+      xmax: 365000,
+      ymax: 428000
+    },
+    centroid: {
+      lat: 53.514784,
+      lon: -3.032553
+    }
+  },
+  record: {
+    id: 'record',
+    caption: 'RECORD',
+    initZoom: 9,
+    bounds: {
+      xmin: 291000,
+      ymin: 335000,
+      xmax: 414000,
+      ymax: 410000
+    },
+    centroid: {
+      lat: 53.247913,
+      lon: -2.709870
+    }
   }
 };

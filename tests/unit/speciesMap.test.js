@@ -193,7 +193,7 @@ describe('species map redraw flow', () => {
     expect(occurrencesUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('58');
   });
 
-  it('uppercases named regions in occurrence queries and uses the all-VC map assets', async () => {
+  it('uppercases named regions in occurrence queries and uses their map assets', async () => {
     const mapOptions = [];
     window.brcatlas = {
       svgMap: (options) => {
@@ -226,7 +226,9 @@ describe('species map redraw flow', () => {
 
     const occurrencesUrl = requestedUrls.find((url) => url.pathname.endsWith('/occurrences'));
     expect(occurrencesUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('GMLRC');
-    expect(mapOptions[0].transOptsKey).toBe('vc-all');
+    expect(mapOptions[0].transOptsKey).toBe('gmlrc');
+    expect(mapOptions[0].boundaryGjson).toBe('data/vcs/simp-100/gmlrc-100.geojson');
+    expect(mapOptions[0].gridGjson).toBe('data/vcs/hectad-grids/gmlrc-hectads.geojson');
   });
 
   it('switches the map to the occurrences type and redraws it', () => {
