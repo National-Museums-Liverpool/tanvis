@@ -522,7 +522,10 @@ function renderMapControlGroup(mapElement, options) {
   }
 
   if (showDownloadButton) {
-    rowChildren.push(createDownloadButton({ map: options.map }));
+    rowChildren.push(createDownloadButton({
+      map: options.map,
+      getDataProviders: () => hostElement.__tanvisSpeciesMapDataProviders
+    }));
   }
 
   controls.appendChild(createControlsRow(rowChildren));

@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { resolveActiveMapType } from '../../src/adapters/map/mapTypeSwitchControl.js';
+import { describe, it, expect, vi } from 'vitest';
+import { strFromU8, unzipSync } from 'fflate';
+import {
+  createDownloadButton,
+  resolveActiveMapType
+} from '../../src/adapters/map/mapTypeSwitchControl.js';
 
 describe('resolveActiveMapType', () => {
   it('reads a saved backend selection from the host element when the map container has none', () => {
@@ -10,5 +14,104 @@ describe('resolveActiveMapType', () => {
     hostElement.appendChild(mapElement);
 
     expect(resolveActiveMapType(mapElement, 'switch', 'tanvisGridStatsActiveMapType')).toBe('leaflet');
+  });
+});
+
+describe('createDownloadButton', () => {
+  it('uses logo2.png on downloaded map images', () => {
+    const originalTanvis = window.Tanvis;
+    window.Tanvis = { config: { assetBase: 'https://example.test/tanvis/' } };
+
+    try {
+      const saveMap = vi.fn();
+      const button = createDownloadButton({ map: { saveMap } });
+
+      button.click();
+
+      expect(saveMap).toHaveBeenCalledWith(false, expect.objectContaining({
+        img: 'https://example.test/tanvis/data/images/logo2.png'
+      }), 'tanvis-map');
+    } finally {
+      window.Tanvis = originalTanvis;
+    }
+  });
+
+  it('downloads the species map image and providers list as a zip', async () => {
+    const originalTanvis = window.Tanvis;
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const createObjectURL = vi.fn(() => 'blob:tanvis-map.zip');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    window.Tanvis = { config: { assetBase: 'https://example.test/tanvis/' } };
+
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      const saveMap = vi.fn().mockResolvedValue('data:image/png;base64,AQIDBA==');
+      const button = createDownloadButton({
+        map: { saveMap },
+        getDataProviders: () => ['Alpha provider', 'Beta provider']
+      });
+
+      button.click();
+      await vi.waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce());
+
+      expect(saveMap).toHaveBeenCalledWith(false, expect.objectContaining({
+        img: 'https://example.test/tanvis/data/images/logo2.png'
+      }), false);
+      expect(anchorClick).toHaveBeenCalledOnce();
+
+      const archive = createObjectURL.mock.calls[0][0];
+      const archiveBytes = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(archive);
+      });
+      const files = unzipSync(archiveBytes);
+      expect(Array.from(files['tanvis-map.png'])).toEqual([1, 2, 3, 4]);
+      expect(strFromU8(files['data-providers.txt'])).toBe('Alpha provider\nBeta provider\n');
+    } finally {
+      anchorClick.mockRestore();
+      window.Tanvis = originalTanvis;
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+      } else {
+        delete URL.createObjectURL;
+      }
+    }
+  });
+
+  it('accepts a Blob returned by the map exporter', async () => {
+    const originalTanvis = window.Tanvis;
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const createObjectURL = vi.fn(() => 'blob:tanvis-map.zip');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    window.Tanvis = { config: { assetBase: 'https://example.test/tanvis/' } };
+
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      const imageBlob = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' });
+      Object.defineProperty(imageBlob, 'arrayBuffer', {
+        value: async () => new Uint8Array([1, 2, 3, 4]).buffer
+      });
+      const saveMap = vi.fn().mockResolvedValue(imageBlob);
+      const button = createDownloadButton({
+        map: { saveMap },
+        getDataProviders: () => ['Alpha provider']
+      });
+
+      button.click();
+      await vi.waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce());
+
+      expect(saveMap).toHaveBeenCalledWith(false, expect.any(Object), false);
+      expect(anchorClick).toHaveBeenCalledOnce();
+    } finally {
+      anchorClick.mockRestore();
+      window.Tanvis = originalTanvis;
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+      } else {
+        delete URL.createObjectURL;
+      }
+    }
   });
 });

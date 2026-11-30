@@ -446,4 +446,79 @@ describe('renderLeafletMap', () => {
     expect(leafletMapCalls).toHaveLength(1);
     expect(leafletMapCalls[0].showVcs).toBe(true);
   });
+
+  it('adds and switches the selected conservation boundary when enabled', () => {
+    const addedLayers = [];
+    const removedLayers = [];
+    window.brcatlas = {
+      leafletMap: () => ({
+        lmap: {
+          setView: () => {}
+        },
+        addGeojsonLayer: (layer) => addedLayers.push(layer),
+        removeGeojsonLayer: (name) => removedLayers.push(name),
+        redrawMap: () => {}
+      })
+    };
+
+    const controlElement = document.createElement('div');
+    controlElement.id = 'vc-control-leaflet-boundary';
+    controlElement.dataset.visRegion = 'gmlrc';
+    document.body.appendChild(controlElement);
+
+    const element = document.createElement('div');
+    renderLeafletMap(element, {
+      type: 'leaflet-map',
+      region: 'gmlrc',
+      control: controlElement.id,
+      boundaries: true
+    });
+
+    expect(addedLayers).toEqual([{
+      name: 'Tanvis region boundary',
+      url: 'data/vcs/simp-100.wgs84/gmlrc-100.geojson',
+      style: {
+        color: 'blue',
+        weight: 3,
+        opacity: 0.65,
+        fillOpacity: 0
+      }
+    }]);
+
+    publishControlEvent(controlElement.id, {
+      type: 'region-change',
+      region: 'mb'
+    });
+    expect(removedLayers).toEqual(['Tanvis region boundary']);
+    expect(addedLayers[1].url).toBe('data/vcs/simp-100.wgs84/mb-100.geojson');
+
+    publishControlEvent(controlElement.id, {
+      type: 'region-change',
+      region: 'vc-59'
+    });
+    expect(removedLayers).toEqual(['Tanvis region boundary', 'Tanvis region boundary']);
+    expect(addedLayers).toHaveLength(2);
+  });
+
+  it('does not add conservation boundary GeoJSON when boundaries are disabled', () => {
+    const addedLayers = [];
+    window.brcatlas = {
+      leafletMap: () => ({
+        lmap: {
+          setView: () => {}
+        },
+        addGeojsonLayer: (layer) => addedLayers.push(layer),
+        removeGeojsonLayer: () => {},
+        redrawMap: () => {}
+      })
+    };
+
+    renderLeafletMap(document.createElement('div'), {
+      type: 'leaflet-map',
+      region: 'lern',
+      boundaries: false
+    });
+
+    expect(addedLayers).toEqual([]);
+  });
 });

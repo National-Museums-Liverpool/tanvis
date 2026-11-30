@@ -1,5 +1,6 @@
 import { createRadioGroup } from '../../controls/radioGroup.js';
 import { resolveAssetBase } from '../../config/assetBase.js';
+import { strToU8, zipSync } from 'fflate';
 
 export function normalizeMapTypeMode(value) {
   const normalized = String(value || '').trim().toLowerCase();
@@ -96,25 +97,81 @@ function getMapTypeSwitchName(mapElement, fallbackId) {
   return `${base}-map-type-switch`;
 }
 
-export function createDownloadButton({ map, controlClassName = 'tanvis-map-download-button' } = {}) {
+export function createDownloadButton({
+  map,
+  getDataProviders,
+  controlClassName = 'tanvis-map-download-button'
+} = {}) {
   const basePath = resolveAssetBase();
 
   const button = document.createElement('button');
   button.type = 'button';
   button.className = controlClassName;
   button.textContent = 'Download';
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
     console.log('download');
 
-    map?.saveMap?.(false, 
-      {
+    if (typeof map?.saveMap !== 'function') {
+      return;
+    }
+
+    try {
+      const svgInfo = {
         text: "Map produced by Tanyptera Project using data from iRecord and NBN Atlas.",
         margin: 10,
-        img: `${basePath}data/images/logo.png`
-      }, 
-      'tanvis-map');
+        img: `${basePath}data/images/logo2.png`
+      };
+
+      if (typeof getDataProviders === 'function') {
+        const imageResult = await map.saveMap(false, svgInfo, false);
+        const imageBytes = await getImageBytes(imageResult);
+        const dataProviders = getDataProviders();
+        const providerNames = Array.isArray(dataProviders)
+          ? dataProviders.filter((provider) => typeof provider === 'string').map((provider) => provider.trim()).filter(Boolean)
+          : [];
+        const providerText = providerNames.length ? `${providerNames.join('\n')}\n` : '';
+        const archive = zipSync({
+          'tanvis-map.png': imageBytes,
+          'data-providers.txt': strToU8(providerText)
+        }, { level: 0 });
+        const archiveUrl = URL.createObjectURL(new Blob([archive], { type: 'application/zip' }));
+        const link = document.createElement('a');
+        link.href = archiveUrl;
+        link.download = 'tanvis-map.zip';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => {
+          if (typeof URL.revokeObjectURL === 'function') {
+            URL.revokeObjectURL(archiveUrl);
+          }
+        }, 0);
+        return;
+      }
+
+      await map.saveMap(false, svgInfo, 'tanvis-map');
+    } catch (error) {
+      console.error('[Tanvis] Failed to download map:', error);
+    }
   });
   return button;
+}
+
+async function getImageBytes(imageResult) {
+  if (typeof Blob !== 'undefined' && imageResult instanceof Blob) {
+    return new Uint8Array(await imageResult.arrayBuffer());
+  }
+
+  if (typeof imageResult !== 'string') {
+    throw new TypeError('Map export did not return an image Blob or data URL.');
+  }
+
+  const response = await fetch(imageResult);
+  if (!response.ok) {
+    throw new Error(`Failed to read exported map image (${response.status}).`);
+  }
+
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 export function createControlsRow(children, className = 'tanvis-map-controls-row') {

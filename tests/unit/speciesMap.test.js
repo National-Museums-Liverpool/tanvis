@@ -1,5 +1,6 @@
 import * as d3 from 'd3';
 import { beforeEach, describe, it, expect, vi, afterEach } from 'vitest';
+import { strFromU8, unzipSync } from 'fflate';
 import { createOccurrenceData, applyOccurrenceDataToMap } from '../../src/adapters/speciesMap.js';
 import { renderSpeciesMap } from '../../src/renderers/speciesMap.js';
 import { publishControlEvent } from '../../src/controls/controlBus.js';
@@ -652,6 +653,71 @@ describe('species map redraw flow', () => {
     });
     expect(providerUpdates[0]).toEqual([]);
     expect(providerUpdates[providerUpdates.length - 1]).toEqual(['Alpha provider', 'Zulu provider']);
+  });
+
+  it('uses the host species map data providers in its download archive', async () => {
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const createObjectURL = vi.fn(() => 'blob:tanvis-map.zip');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const saveMap = vi.fn().mockResolvedValue('data:image/png;base64,AQIDBA==');
+    const fetchedUrls = [];
+
+    window.brcatlas = {
+      svgMap: () => ({ setMapType() {}, redrawMap() {}, saveMap })
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).startsWith('data:image/')) {
+        return {
+          ok: true,
+          arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer
+        };
+      }
+
+      const parsedUrl = new URL(url);
+      fetchedUrls.push(parsedUrl);
+      return {
+        ok: true,
+        json: async () => parsedUrl.pathname.includes('/taxa/')
+          ? { data: { taxon_rank__rank: 'Species', taxon__scientific_name: 'Test species' } }
+          : { data: [{ grid_ref_2km: 'SJ58D', data_provider_name: 'Alpha provider' }] }
+      };
+    });
+
+    try {
+      const element = document.createElement('div');
+      renderSpeciesMap(element, {
+        type: 'species-map',
+        region: 'vc-58',
+        taxonId: 'DOWNLOAD-TEST-TAXON',
+        downloadButton: true
+      });
+
+      await vi.waitFor(() => {
+        expect(element.__tanvisSpeciesMapDataProviders).toEqual(['Alpha provider']);
+      });
+
+      element.querySelector('.tanvis-map-download-button').click();
+      await vi.waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce());
+
+      const archive = createObjectURL.mock.calls[0][0];
+      const archiveBytes = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(archive);
+      });
+      const files = unzipSync(archiveBytes);
+      expect(strFromU8(files['data-providers.txt'])).toBe('Alpha provider\n');
+      expect(fetchedUrls.some((url) => url.pathname.endsWith('/occurrences'))).toBe(true);
+    } finally {
+      anchorClick.mockRestore();
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+      } else {
+        delete URL.createObjectURL;
+      }
+    }
   });
 
   it('re-renders the species map after a linked table row selection', async () => {

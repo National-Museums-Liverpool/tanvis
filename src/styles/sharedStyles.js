@@ -98,7 +98,7 @@ const SHARED_STYLES = `
   background: #f8fafc;
   color: #1f2937;
   font: 600 0.95rem/1.2 system-ui, sans-serif;
-  text-transform: lowercase;
+  text-transform: none;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 

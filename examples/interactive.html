@@ -41,6 +41,10 @@
       box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
     }
 
+    .container {
+      overflow-x: auto;
+    }
+
     /* Panel base styles */
     .panel {
       padding: 20px;
@@ -48,9 +52,9 @@
 
     /* Left panel specific constraints */
     .left-panel {
-      /* Initial width */
-      width: 300px; 
+      width: max-content;
       min-width: 150px;
+      flex: 0 0 auto;
       background-color: #f8fafc;
     }
 
@@ -61,22 +65,14 @@
       background-color: #ffffff;
     }
 
-    /* Draggable Splitter Bar */
+    /* Visual separator between the panels */
     .splitter {
       width: 8px;
+      flex: 0 0 8px;
       background-color: #e2e8f0;
-      cursor: col-resize;
-      transition: background-color 0.2s;
       position: relative;
     }
 
-    /* Highlight bar on hover and during drag */
-    .splitter:hover,
-    .splitter.dragging {
-      background-color: #3b82f6;
-    }
-
-    /* Optional visual cue line inside the splitter */
     .splitter::after {
       content: '';
       position: absolute;
@@ -88,20 +84,15 @@
       background-color: #94a3b8;
       border-radius: 1px;
     }
-    
-    .splitter:hover::after,
-    .splitter.dragging::after {
-      background-color: #ffffff;
-    }
 
     #source {
-      width: 100%; 
+      width: 260px;
       height:300px; 
       padding: 8px; 
       margin-top: 10px; 
       border: 1px solid #cbd5e1; 
       border-radius: 4px;
-      resize: vertical; 
+      resize: both;
     }
 
     #renderButton {
@@ -130,8 +121,8 @@
       <button id="renderButton" style="margin-top: 10px;" onclick="renderResult()">Render</button>
     </div>
 
-    <!-- Drag Bar -->
-    <div class="splitter" id="dragBar"></div>
+    <!-- Panel separator -->
+    <div class="splitter" aria-hidden="true"></div>
 
     <!-- Right Panel -->
     <div class="panel right-panel">
@@ -162,43 +153,14 @@
     window.Tanvis.init();
 
     const leftPanel = document.getElementById('leftPanel');
-    const dragBar = document.getElementById('dragBar');
+    const sourceTextarea = document.getElementById('source');
+    const leftPanelStyles = window.getComputedStyle(leftPanel);
+    const leftPanelPadding = parseFloat(leftPanelStyles.paddingLeft) + parseFloat(leftPanelStyles.paddingRight);
 
-    let isDragging = false;
-
-    // Start tracking mouse movements on mouse down
-    dragBar.addEventListener('mousedown', function(e) {
-      isDragging = true;
-      dragBar.classList.add('dragging');
-      
-      // Prevent text selection while dragging
-      document.body.style.userSelect = 'none';
-      document.body.style.cursor = 'col-resize';
-    });
-
-    // Listen to mouse movements across the entire window
-    window.addEventListener('mousemove', function(e) {
-      if (!isDragging) return;
-
-      // Calculate new width based on mouse position relative to the left panel
-      const containerRect = leftPanel.parentElement.getBoundingClientRect();
-      const newWidth = e.clientX - containerRect.left;
-
-      // Apply width directly to the left panel
-      leftPanel.style.width = `${newWidth}px`;
-    });
-
-    // Stop tracking when mouse is released
-    window.addEventListener('mouseup', function() {
-      if (isDragging) {
-        isDragging = false;
-        dragBar.classList.remove('dragging');
-        
-        // Restore default styles
-        document.body.style.userSelect = '';
-        document.body.style.cursor = '';
-      }
-    });
+    new ResizeObserver(() => {
+      const requiredWidth = sourceTextarea.getBoundingClientRect().width + leftPanelPadding;
+      leftPanel.style.width = `${requiredWidth}px`;
+    }).observe(sourceTextarea);
 
     function renderResult() {
       const sourceContent = document.getElementById('source').value;

@@ -1,4 +1,5 @@
 import { clearElement } from '../../utils/dom.js';
+import { resolveAssetBase } from '../../config/assetBase.js';
 import { normalizeErrorMessage } from '../../utils/apiError.js';
 import { createVisStatusReporter, ensureStylesheetDependency } from '../../utils/visStatus.js';
 import { ensureSharedStyles } from '../../styles/sharedStyles.js';
@@ -15,8 +16,12 @@ import {
   getConfiguredWidth,
   getEffectiveRegion,
   parseOptionalPositiveNumber,
+  resolveRegionSelectionKey,
   subscribeToRegionControl
 } from './common.js';
+
+const REGION_BOUNDARY_LAYER_NAME = 'Tanvis region boundary';
+const REGION_BOUNDARY_KEYS = new Set(['gmlrc', 'lern', 'mb', 'record']);
 
 export function renderLeafletAtlasMap(element, config, options = {}) {
   clearExpandResizeHandlers(element);
@@ -64,6 +69,12 @@ export function renderLeafletAtlasMap(element, config, options = {}) {
     }
 
     panToRegionCentroid(renderConfig.region, map);
+    let activeBoundaryRegion = updateRegionBoundary(
+      map,
+      renderConfig.region,
+      renderConfig.boundaries === true,
+      null
+    );
 
 
     if (map && typeof map.redrawMap === 'function') {
@@ -78,6 +89,12 @@ export function renderLeafletAtlasMap(element, config, options = {}) {
 
         element.dataset.visRegion = region;
         panToRegionCentroid(region, map);
+        activeBoundaryRegion = updateRegionBoundary(
+          map,
+          region,
+          renderConfig.boundaries === true,
+          activeBoundaryRegion
+        );
       });
     }
 
@@ -90,6 +107,40 @@ export function renderLeafletAtlasMap(element, config, options = {}) {
     status.showError(normalizeErrorMessage(error, options.errorMessage || 'Failed to render slippy map'));
     return null;
   }
+}
+
+function updateRegionBoundary(map, region, enabled, activeRegion) {
+  const regionKey = enabled ? resolveRegionSelectionKey(region) : null;
+  const nextRegion = REGION_BOUNDARY_KEYS.has(regionKey) ? regionKey : null;
+
+  if (nextRegion === activeRegion) {
+    return activeRegion;
+  }
+
+  if (typeof map?.addGeojsonLayer !== 'function' || typeof map?.removeGeojsonLayer !== 'function') {
+    throw new Error('BRC Atlas GeoJSON layer methods are unavailable.');
+  }
+
+  if (activeRegion) {
+    map.removeGeojsonLayer(REGION_BOUNDARY_LAYER_NAME);
+  }
+
+  if (!nextRegion) {
+    return null;
+  }
+
+  map.addGeojsonLayer({
+    name: REGION_BOUNDARY_LAYER_NAME,
+    url: `${resolveAssetBase()}data/vcs/simp-100.wgs84/${nextRegion}-100.geojson`,
+    style: {
+      color: 'blue',
+      weight: 3,
+      opacity: 0.65,
+      fillOpacity: 0
+    }
+  });
+
+  return nextRegion;
 }
 
 function createLeafletMapOptions(element, config, options) {

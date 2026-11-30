@@ -1,6 +1,6 @@
 {
   "name": "tanvis",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "private": true,
   "license": "GPL-3.0-only",
   "description": "Browser-first visualisation library for scanning data-driven containers and rendering visualisations for Tanyptera project.",
@@ -8,7 +8,7 @@
   "scripts": {
     "build": "rollup -c",
     "build:watch": "rollup -c -w",
-    "build:wp": "rollup -c && node -e \"const fs=require('fs');fs.mkdirSync('wordpress/tanvis/assets',{recursive:true});for(const f of fs.readdirSync('dependencies',{withFileTypes:true}))if(f.isFile())fs.copyFileSync('dependencies/'+f.name,'wordpress/tanvis/assets/'+f.name);fs.cpSync('dependencies/images','wordpress/tanvis/assets/images',{recursive:true});fs.copyFileSync('dist/tanvis.iife.js','wordpress/tanvis/assets/tanvis.iife.js');for(const d of ['vcs/simp-100','vcs/hectad-grids','images'])fs.cpSync('data/'+d,'wordpress/tanvis/assets/data/'+d,{recursive:true})\" && tar -a -c -f wordpress/tanvis.zip -C wordpress/tanvis tanvis.php assets",
+    "build:wp": "rollup -c && node -e \"const fs=require('fs');fs.mkdirSync('wordpress/tanvis/assets',{recursive:true});for(const f of fs.readdirSync('dependencies',{withFileTypes:true}))if(f.isFile())fs.copyFileSync('dependencies/'+f.name,'wordpress/tanvis/assets/'+f.name);fs.cpSync('dependencies/images','wordpress/tanvis/assets/images',{recursive:true});fs.copyFileSync('dist/tanvis.iife.js','wordpress/tanvis/assets/tanvis.iife.js');for(const d of ['vcs/simp-100','vcs/simp-100.wgs84','vcs/hectad-grids','images'])fs.cpSync('data/'+d,'wordpress/tanvis/assets/data/'+d,{recursive:true})\" && tar -a -c -f wordpress/tanvis.zip -C wordpress/tanvis tanvis.php assets",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test": "vitest run && playwright test",
@@ -24,5 +24,8 @@
     "jsdom": "^24.1.3",
     "rollup": "^4.45.0",
     "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3"
   }
 }

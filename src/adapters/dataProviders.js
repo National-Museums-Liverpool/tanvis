@@ -61,12 +61,16 @@ function renderDataProviders(content, providers, fontSize, providerStyle) {
   const doc = content.ownerDocument;
   content.style.fontSize = fontSize;
 
+  const label = doc.createElement('span');
+  label.dataset.tanvisDataProviders = 'label';
+  label.textContent = 'Data providers:';
+
   const dataProviders = normalizeProviders(providers);
   if (dataProviders.length === 0) {
     const emptyState = doc.createElement('span');
     emptyState.dataset.tanvisDataProviders = 'empty';
     emptyState.textContent = 'No data providers available.';
-    content.replaceChildren(emptyState);
+    content.replaceChildren(label, doc.createTextNode(' '), emptyState);
     return;
   }
 
@@ -80,14 +84,14 @@ function renderDataProviders(content, providers, fontSize, providerStyle) {
       list.appendChild(item);
     }
 
-    content.replaceChildren(list);
+    content.replaceChildren(label, list);
     return;
   }
 
   const commaList = doc.createElement('span');
   commaList.dataset.tanvisDataProviders = 'comma';
   commaList.textContent = dataProviders.join(', ');
-  content.replaceChildren(commaList);
+  content.replaceChildren(label, doc.createTextNode(' '), commaList);
 }
 
 function normalizeProviders(providers) {

@@ -9,10 +9,107 @@
     return Array.from(root.querySelectorAll(selector));
   }
 
+  const REGION_ATTRIBUTE_VALUES = [
+    'vc-58',
+    'vc-59',
+    'vc-60',
+    'vc-all',
+    'gmlrc',
+    'lern',
+    'mb',
+    'record'
+  ];
+
+  const DEFAULT_CONTROL_REGION_VALUES = [
+    'vc-58',
+    'vc-59',
+    'vc-60',
+    'vc-all'
+  ];
+
+  const VICE_COUNTY_NUMBERS = new Set([58, 59, 60]);
+  const API_REGION_CODES = new Set(['GMLRC', 'LERN', 'MB', 'RECORD']);
+
+  function normalizeRegionContractValue(value) {
+    if (value === '' || value === undefined || value === null) {
+      return '';
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed || trimmed === 'vc-all' || trimmed === 'all') {
+        return '';
+      }
+
+      if (/^vc-\d+$/.test(trimmed)) {
+        return Number.parseInt(trimmed.substring(3), 10);
+      }
+
+      if (/^\d+$/.test(trimmed)) {
+        return Number.parseInt(trimmed, 10);
+      }
+
+      const regionCode = trimmed.toUpperCase();
+      if (API_REGION_CODES.has(regionCode)) {
+        return regionCode;
+      }
+    }
+
+    return value;
+  }
+
+  function getRegionApiIdentifier(value) {
+    const normalized = normalizeRegionContractValue(value);
+    if (typeof normalized === 'number' && VICE_COUNTY_NUMBERS.has(normalized)) {
+      return normalized;
+    }
+
+    if (typeof normalized === 'string' && API_REGION_CODES.has(normalized)) {
+      return normalized;
+    }
+
+    return undefined;
+  }
+
+  function formatRegionLabel(value) {
+    const normalized = normalizeRegionContractValue(value);
+    if (normalized === '') {
+      return 'all VCs';
+    }
+
+    if (typeof normalized === 'number') {
+      return `vc${normalized}`;
+    }
+
+    if (typeof normalized === 'string') {
+      if (API_REGION_CODES.has(normalized)) {
+        return normalized;
+      }
+
+      const candidate = normalized.trim();
+      if (/^vc\d+$/i.test(candidate)) {
+        return candidate.toLowerCase();
+      }
+
+      if (/^\d+$/.test(candidate)) {
+        return `vc${candidate}`;
+      }
+
+      return candidate;
+    }
+
+    return String(normalized);
+  }
+
   const KNOWN_VIS_TYPES = [
     'control-block',
     'species-identifier',
     'species-map',
+    'data-providers',
     'new-species-table',
     'increasing-species-table',
     'species-absent-table',
@@ -22,6 +119,7 @@
     'species-name-block',
     'species-remarks-block',
     'species-info-block',
+    'species-taxonomy-block',
     'species-image',
     'general-info-block',
     'help-block',
@@ -318,6 +416,34 @@
       defaultValue: 'region groups language species',
       info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, language, species.`
     }),
+    regions: createRule({
+      key: 'regions',
+      datasetName: 'visRegions',
+      parseAndValidate: (value, dataset, config, element, rule) => {
+        const ret = { value: undefined, error: undefined, message: undefined };
+        const missing = requiredButMissing(value, dataset, config, element, rule);
+        if (missing) {
+          return missing;
+        }
+
+        if (typeof value === 'undefined' || value === null || value === '') {
+          ret.value = rule.defaultValue;
+          return ret;
+        }
+
+        const regions = value.split(/\s+/).map((region) => region.trim()).filter(Boolean);
+        if (regions.some((region) => !REGION_ATTRIBUTE_VALUES.includes(region))) {
+          ret.error = true;
+          ret.message = infoString(value, rule);
+          return ret;
+        }
+
+        ret.value = [...new Set(regions)].join(' ');
+        return ret;
+      },
+      defaultValue: DEFAULT_CONTROL_REGION_VALUES.join(' '),
+      info: `The space-separated region values to offer in this control block.`
+    }),
     showDataOptsToggle: createRule({
       key: 'showDataOptsToggle',
       datasetName: 'visShowDataOptsToggle',
@@ -352,6 +478,20 @@
       parseAndValidate: parseAndValidateBoolean,
       defaultValue: true,
       info: `Whether to show the license, if available, for the species image.`
+    }),
+    fontSize: createRule({
+      key: 'fontSize',
+      datasetName: 'visFontSize',
+      parseAndValidate: parseAndValidateString,
+      exampleValue: '8px',
+      info: `The font size to use for displaying data provider information. Any valid CSS font size value can be used.`
+    }),
+    providerSource: createRule({
+      key: 'providerSource',
+      datasetName: 'visProviderSource',
+      parseAndValidate: parseAndValidateString,
+      exampleValue: 'my-species-map',
+      info: `The id of a species map visualisation to subscribe to for data provider events.`
     }),
     taxonIdSource: createRule({
       key: 'taxonIdSource',
@@ -475,20 +615,13 @@
         if (ret.error) {
           return ret;
         }
-        if (ret.value === 'vc-all') {
-          ret.value = '';
-        } else if (typeof ret.value === 'string' && /^vc-\d+$/.test(ret.value)) {
-          ret.value = parseInt(ret.value.substring(3), 10);
-        } else {
-          ret.error = true;
-          ret.message = infoString(value, rule);
-        }
+        ret.value = normalizeRegionContractValue(ret.value);
         return ret;
       },
-      allowedValues: ['vc-58', 'vc-59', 'vc-60', 'vc-all'],
+      allowedValues: REGION_ATTRIBUTE_VALUES,
       defaultValue: 'vc-all',
       info: `The geographic region to visualize. This can be one of the following values: 
-      'vc-58', 'vc-59', 'vc-60' or 'vc-all'. 
+      'vc-58', 'vc-59', 'vc-60', 'vc-all', 'gmlrc', 'lern', 'mb' or 'record'. 
       Note that if a control block is linked to this visualisation, the region will be determined by 
       the control block selection and this attribute will be ignored.`
     }),
@@ -567,8 +700,9 @@
       parseAndValidate: parseAndValidateString,
       defaultValue: 'black',
       info: `The colour of the dots on the map visualisations. 
-      This can be any valid CSS colour value, or one of either 'viridis'
-      or 'cividis' - two colour-blind safe colour palettes. 
+      This can be any valid CSS colour value, or one of 'viridis', 'cividis',
+      'CBblue', 'CBpurple', 'BuPu', 'PuBuGn', 'YlGn' or 'YlOrRd' for a sequential
+      colour gradient. 
       If one of the latter palettes is used, the colours will be determined
       by the value of a for each dot. For species maps, that is the number
       of records and for grid stats maps either the number of species, 
@@ -724,6 +858,13 @@
       if the scientific name is shown in the species name block.
       The value is ignored if the scientific name is not shown.`
     }),
+    preferCommon: createRule({
+      key: 'preferCommon',
+      datasetName: 'visPreferCommon',
+      parseAndValidate: parseAndValidateBoolean,
+      defaultValue: false,
+      info: `Whether to prefer vernacular names over scientific names in the species taxonomy block.`
+    }),
     sort: createRule({
       key: 'sort',
       datasetName: 'visSort',
@@ -767,15 +908,24 @@
       parseAndValidate: parseAndValidateBoolean,
       defaultValue: false,
       info: `Indicates whether the download button should be displayed.`
+    }),
+    providerStyle: createRule({
+      key: 'providerStyle',
+      datasetName: 'visProviderStyle',
+      allowedValues: ['bullet', 'comma'],
+      defaultValue: 'comma',
+      parseAndValidate: parseAndValidateSet,
+      info: `Specifies the style for the data provider display.`
     })
   };
 
   // Add the new data attributes for control-block.
 
   const VIS_TYPE_RULE_SETS = {
-    'control-block': ['region', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
+    'control-block': ['region', 'regions', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
     'species-identifier': ['taxonId'],
     'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
+    'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
     'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
     'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
     'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
@@ -784,6 +934,7 @@
     'species-name-block': ['taxonId', 'taxonIdSource', 'primaryName', 'secondaryName', 'authority'],
     'species-remarks-block': ['taxonId', 'taxonIdSource'],
     'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
+    'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon'],
     'species-image': ['taxonId', 'taxonIdSource', 'imageVariant', 'uuid', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense'],
     'records-table': ['taxonId', 'taxonIdSource', 'control', 'region', 'pageSize', 'tableResponsive'],
     'general-info-block': [],
@@ -805,6 +956,7 @@
     a control can be provided to switch between the two map types.
     The map can show dots for records, grid squares, or both. The map can also show VC boundaries 
     and (for static only) hectad grid lines.`,
+    'data-providers': `Displays the data providers that supplied records to a linked species map.`,
     'grid-stats-map': `A map showing grid-based statistics. It can be configured
     to display a classic atlas map ('static') or an interactive Leaflet map ('leaflet'). Alternatively,
     a control can be provided to switch between the two map types.
@@ -832,6 +984,7 @@
     'species-remarks-block': `A block visualisation showing remarks for a species.`,
     'species-info-block': `A block visualisation showing information for a species, including 
     its conservation status, a summary of the number of records and number of grid squares.`,
+    'species-taxonomy-block': `A block visualisation showing the parent taxa for a species, with an option to prefer vernacular names.`,
     'species-image': `A block visualisation showing an image for a species, fetched from the 
     taxa API's taxon-media data.`,
     'general-info-block': `A block visualisation showing general information for the project.`,
@@ -1272,7 +1425,7 @@
   background: #f8fafc;
   color: #1f2937;
   font: 600 0.95rem/1.2 system-ui, sans-serif;
-  text-transform: lowercase;
+  text-transform: none;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -1751,32 +1904,12 @@ div[data-tanvis-controls="species-selector"] {
     return group;
   }
 
-  function normalizeRegionContractValue(value) {
-    if (value === '' || value === undefined || value === null) {
-      return '';
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string') {
-      const trimmed = value.trim();
-      if (!trimmed || trimmed === 'vc-all' || trimmed === 'all') {
-        return '';
-      }
-
-      if (/^vc-\d+$/.test(trimmed)) {
-        return Number.parseInt(trimmed.substring(3), 10);
-      }
-
-      if (/^\d+$/.test(trimmed)) {
-        return Number.parseInt(trimmed, 10);
-      }
-    }
-
-    return value;
-  }
+  const REGION_CONTROL_LABELS = {
+    gmlrc: 'GMLRC',
+    lern: 'LERN',
+    mb: 'MBB',
+    record: 'RECORD'
+  };
 
   function normalizeRegionSelectionValue(value) {
     const normalized = normalizeRegionContractValue(value);
@@ -1787,14 +1920,41 @@ div[data-tanvis-controls="species-selector"] {
     return String(normalized);
   }
 
-  const regionOptions = [
-    { label: 'vc58', value: '58' },
-    { label: 'vc59', value: '59' },
-    { label: 'vc60', value: '60' },
-    { label: 'all', value: '' }
-  ];
+  function createRegionOptions(regions) {
+    const values = Array.isArray(regions)
+      ? regions
+      : typeof regions === 'string'
+        ? regions.split(/\s+/)
+        : DEFAULT_CONTROL_REGION_VALUES;
+    const seen = new Set();
+    const options = [];
 
-  function createRegionControls({ element, selectedValue, onRegionChange, body }) {
+    for (const value of values) {
+      const regionValue = typeof value === 'string' ? value.trim().toLowerCase() : '';
+      if (!REGION_ATTRIBUTE_VALUES.includes(regionValue) || seen.has(regionValue)) {
+        continue;
+      }
+
+      seen.add(regionValue);
+      const normalized = normalizeRegionContractValue(regionValue);
+      if (normalized === '') {
+        options.push({ label: 'all', value: '' });
+      } else if (typeof normalized === 'number') {
+        options.push({ label: `vc${normalized}`, value: String(normalized) });
+      } else {
+        options.push({
+          label: REGION_CONTROL_LABELS[regionValue] || normalized,
+          value: normalized
+        });
+      }
+    }
+
+    return options.length > 0 ? options : createRegionOptions(DEFAULT_CONTROL_REGION_VALUES);
+  }
+
+  createRegionOptions(DEFAULT_CONTROL_REGION_VALUES);
+
+  function createRegionControls({ element, selectedValue, regions, onRegionChange, body }) {
     const targetBody = body || createControlsPanel({
       label: 'Data options',
       ariaLabel: 'Toggle map controls'
@@ -1805,10 +1965,20 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     const groupName = element?.id ? `${element.id}-region` : 'tanvis-control-block-region';
+    const items = createRegionOptions(regions);
+    const requestedValue = normalizeRegionSelectionValue(selectedValue);
+    const selectedOption = items.find((item) => item.value === requestedValue)
+      || items.find((item) => item.value === '')
+      || items[0];
+    const selectedRegion = normalizeRegionContractValue(selectedOption?.value ?? '');
+    if (element?.dataset) {
+      element.dataset.visRegion = selectedRegion === '' ? '' : String(selectedRegion);
+    }
+
     const group = createRadioGroup({
       name: groupName,
-      selectedValue: normalizeRegionSelectionValue(selectedValue),
-      items: regionOptions,
+      selectedValue: selectedOption?.value ?? '',
+      items,
       onChange: (value) => {
         const normalizedRegion = normalizeRegionContractValue(value);
 
@@ -1888,6 +2058,66 @@ div[data-tanvis-controls="species-selector"] {
       centroid: {
         lat: 53.988606,
         lon: -2.764047
+      }
+    },
+    gmlrc: {
+      id: 'gmlrc',
+      caption: 'GMLRC',
+      initZoom: 9,
+      bounds: {
+        xmin: 345000,
+        ymin: 375000,
+        xmax: 415000,
+        ymax: 435000
+      },
+      centroid: {
+        lat: 53.506187,
+        lon: -2.319978
+      }
+    },
+    lern: {
+      id: 'lern',
+      caption: 'LERN',
+      initZoom: 9,
+      bounds: {
+        xmin: 295000,
+        ymin: 385000,
+        xmax: 405000,
+        ymax: 495000
+      },
+      centroid: {
+        lat: 53.860553,
+        lon: -2.776605
+      }
+    },
+    mb: {
+      id: 'mb',
+      caption: 'MB',
+      initZoom: 9,
+      bounds: {
+        xmin: 295000,
+        ymin: 365000,
+        xmax: 375000,
+        ymax: 435000
+      },
+      centroid: {
+        lat: 53.514784,
+        lon: -3.032553
+      }
+    },
+    record: {
+      id: 'record',
+      caption: 'RECORD',
+      initZoom: 9,
+      bounds: {
+        xmin: 285000,
+        ymin: 325000,
+        xmax: 415000,
+        ymax: 415000
+      },
+      centroid: {
+        lat: 53.247913,
+        lon: -2.70987
       }
     }
   };
@@ -2047,11 +2277,19 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function resolveRegionSelectionKey(region) {
-    if (region === '') {
-      return 'vc-all';
+    const normalizedRegion = normalizeRegionContractValue(region);
+    if (typeof normalizedRegion === 'number') {
+      return `vc-${normalizedRegion}`;
     }
 
-    return `vc-${region}`;
+    if (typeof normalizedRegion === 'string') {
+      const regionKey = normalizedRegion.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(transOptsSel, regionKey)) {
+        return regionKey;
+      }
+    }
+
+    return 'vc-all';
   }
 
   function getRegionBounds(region) {
@@ -2239,6 +2477,9 @@ div[data-tanvis-controls="species-selector"] {
     info.classList.toggle('tanvis-map-tetrad-info-empty', isEmpty);
   }
 
+  const REGION_BOUNDARY_LAYER_NAME = 'Tanvis region boundary';
+  const REGION_BOUNDARY_KEYS = new Set(['gmlrc', 'lern', 'mb', 'record']);
+
   function renderLeafletAtlasMap(element, config, options = {}) {
     clearExpandResizeHandlers(element);
     clearControlSubscription$7(element);
@@ -2285,6 +2526,12 @@ div[data-tanvis-controls="species-selector"] {
       }
 
       panToRegionCentroid(renderConfig.region, map);
+      let activeBoundaryRegion = updateRegionBoundary(
+        map,
+        renderConfig.region,
+        renderConfig.boundaries === true,
+        null
+      );
 
 
       if (map && typeof map.redrawMap === 'function') {
@@ -2299,6 +2546,12 @@ div[data-tanvis-controls="species-selector"] {
 
           element.dataset.visRegion = region;
           panToRegionCentroid(region, map);
+          activeBoundaryRegion = updateRegionBoundary(
+            map,
+            region,
+            renderConfig.boundaries === true,
+            activeBoundaryRegion
+          );
         });
       }
 
@@ -2311,6 +2564,40 @@ div[data-tanvis-controls="species-selector"] {
       status.showError(normalizeErrorMessage(error, options.errorMessage || 'Failed to render slippy map'));
       return null;
     }
+  }
+
+  function updateRegionBoundary(map, region, enabled, activeRegion) {
+    const regionKey = enabled ? resolveRegionSelectionKey(region) : null;
+    const nextRegion = REGION_BOUNDARY_KEYS.has(regionKey) ? regionKey : null;
+
+    if (nextRegion === activeRegion) {
+      return activeRegion;
+    }
+
+    if (typeof map?.addGeojsonLayer !== 'function' || typeof map?.removeGeojsonLayer !== 'function') {
+      throw new Error('BRC Atlas GeoJSON layer methods are unavailable.');
+    }
+
+    if (activeRegion) {
+      map.removeGeojsonLayer(REGION_BOUNDARY_LAYER_NAME);
+    }
+
+    if (!nextRegion) {
+      return null;
+    }
+
+    map.addGeojsonLayer({
+      name: REGION_BOUNDARY_LAYER_NAME,
+      url: `${resolveAssetBase()}data/vcs/simp-100.wgs84/${nextRegion}-100.geojson`,
+      style: {
+        color: 'blue',
+        weight: 3,
+        opacity: 0.65,
+        fillOpacity: 0
+      }
+    });
+
+    return nextRegion;
   }
 
   function createLeafletMapOptions(element, config, options) {
@@ -2656,7 +2943,7 @@ div[data-tanvis-controls="species-selector"] {
 
   async function fetchTaxonGroups(apiBase) {
     const resourceUrl = resolveResourceUrl$8(apiBase, 'taxon-groups');
-    const payload = await fetchJson$b(resourceUrl.toString(), 'Failed to load taxon groups');
+    const payload = await fetchJson$c(resourceUrl.toString(), 'Failed to load taxon groups');
     return getListData$7(payload);
   }
 
@@ -2669,7 +2956,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$b(url, defaultErrorMessage) {
+  async function fetchJson$c(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -2780,7 +3067,9 @@ div[data-tanvis-controls="species-selector"] {
 
     function queueSearch(query) {
       const currentRequestToken = ++searchState.activeRequestToken;
-      const searchField = searchState.searchMode === 'vernacular' ? 'vernacular_name' : 'scientific_name';
+      const searchField = searchState.searchMode === 'vernacular'
+        ? 'taxon__vernacular_name'
+        : 'taxon__scientific_name';
       const taxonGroupExternalKey = rootElement?.dataset?.visTaxonGroup || '';
 
       fetchSuggestedTaxa({
@@ -2870,8 +3159,8 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     function formatTaxonLabel(taxon) {
-      const scientificName = taxon.scientific_name || taxon.scientificName || '';
-      const vernacularName = taxon.vernacular_name || taxon.vernacularName || '';
+      const scientificName = taxon.taxon__scientific_name || taxon.scientific_name || taxon.scientificName || '';
+      const vernacularName = taxon.taxon__vernacular_name || taxon.vernacular_name || taxon.vernacularName || '';
       if (searchState.searchMode === 'vernacular' && vernacularName) {
         return `${vernacularName}${scientificName ? ` <em>(${escapeHtml(scientificName)})</em>` : ''}`;
       }
@@ -2914,16 +3203,18 @@ div[data-tanvis-controls="species-selector"] {
       return [];
     }
 
-    const resourceUrl = resolveResourceUrl$7(apiBase, 'taxa');
+    const resourceUrl = resolveResourceUrl$7(apiBase, 'taxon-stats');
     const url = new URL(resourceUrl.toString());
     url.searchParams.set(`${searchField}[contains]`, query);
+    url.searchParams.set('include', taxonGroupExternalKey ? 'taxon,taxon-group' : 'taxon');
+    url.searchParams.set('occurrences_count[gte]', '1');
+    url.searchParams.set('higher_geography_identifier[eq]', 'null');
     if (taxonGroupExternalKey) {
-      url.searchParams.set('include', 'taxon-group');
-      url.searchParams.set('taxon_group__external_key', taxonGroupExternalKey);
+      url.searchParams.set('taxon_group__external_key[eq]', taxonGroupExternalKey);
     }
     url.searchParams.set('limit', String(SPECIES_SEARCH_LIMIT));
 
-    const payload = await fetchJson$a(url.toString(), 'Failed to search taxa');
+    const payload = await fetchJson$b(url.toString(), 'Failed to search taxon stats');
     return getListData$6(payload);
   }
 
@@ -2936,7 +3227,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$a(url, defaultErrorMessage) {
+  async function fetchJson$b(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -3006,6 +3297,7 @@ div[data-tanvis-controls="species-selector"] {
           createRegionControls({
             element,
             selectedValue: config.region,
+            regions: config.regions,
             body,
             onRegionChange: (value) => {
               publishControlEvent(element.id, {
@@ -3042,7 +3334,7 @@ div[data-tanvis-controls="species-selector"] {
         if (visibleControls.has('region')) {
           publishControlEvent(element.id, {
             type: 'region-change',
-            region: normalizeRegionContractValue(config.region)
+            region: normalizeRegionContractValue(element.dataset.visRegion)
           });
         }
       }
@@ -3152,6 +3444,146 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderSpeciesIdentifier(element, config) {
     speciesIdentifierAdapter.render(element, config);
+  }
+
+  const DATA_PROVIDERS_UPDATED_EVENT = 'data-providers-updated';
+
+  function createDataProvidersAdapter() {
+    return {
+      name: 'data-providers',
+      render(element, config) {
+        clearProviderSourceSubscription(element);
+
+        const status = createVisStatusReporter(element);
+        const content = ensureContentStructure$5(element);
+        content.replaceChildren();
+
+        const providerSourceId = normalizeValue$6(config?.providerSource)
+          || normalizeValue$6(element?.dataset?.visProviderSource);
+        if (!providerSourceId) {
+          status.showError('Set data-vis-provider-source to the id of a species map.');
+          return;
+        }
+
+        if (typeof document === 'undefined') {
+          status.showError('Cannot find the species map source outside a document.');
+          return;
+        }
+
+        const providerSource = document.getElementById(providerSourceId);
+        if (!providerSource) {
+          status.showError(`Species map source "${providerSourceId}" was not found.`);
+          return;
+        }
+
+        if (providerSource.dataset.visType !== 'species-map') {
+          status.showError(`Provider source "${providerSourceId}" must reference a species-map visualisation.`);
+          return;
+        }
+
+        const fontSize = normalizeValue$6(config?.fontSize);
+        const providerStyle = config?.providerStyle === 'bullet' ? 'bullet' : 'comma';
+        const onDataProvidersUpdated = (event) => {
+          const eventProviders = event?.detail?.dataProviders;
+          const dataProviders = Array.isArray(eventProviders)
+            ? eventProviders
+            : providerSource.__tanvisSpeciesMapDataProviders;
+          renderDataProviders$1(content, dataProviders, fontSize, providerStyle);
+        };
+
+        providerSource.addEventListener(DATA_PROVIDERS_UPDATED_EVENT, onDataProvidersUpdated);
+        element.__tanvisDataProvidersSourceCleanup = () => {
+          providerSource.removeEventListener(DATA_PROVIDERS_UPDATED_EVENT, onDataProvidersUpdated);
+        };
+
+        status.clear();
+        renderDataProviders$1(content, providerSource.__tanvisSpeciesMapDataProviders, fontSize, providerStyle);
+      }
+    };
+  }
+
+  function renderDataProviders$1(content, providers, fontSize, providerStyle) {
+    const doc = content.ownerDocument;
+    content.style.fontSize = fontSize;
+
+    const label = doc.createElement('span');
+    label.dataset.tanvisDataProviders = 'label';
+    label.textContent = 'Data providers:';
+
+    const dataProviders = normalizeProviders(providers);
+    if (dataProviders.length === 0) {
+      const emptyState = doc.createElement('span');
+      emptyState.dataset.tanvisDataProviders = 'empty';
+      emptyState.textContent = 'No data providers available.';
+      content.replaceChildren(label, doc.createTextNode(' '), emptyState);
+      return;
+    }
+
+    if (providerStyle === 'bullet') {
+      const list = doc.createElement('ul');
+      list.dataset.tanvisDataProviders = 'list';
+
+      for (const provider of dataProviders) {
+        const item = doc.createElement('li');
+        item.textContent = provider;
+        list.appendChild(item);
+      }
+
+      content.replaceChildren(label, list);
+      return;
+    }
+
+    const commaList = doc.createElement('span');
+    commaList.dataset.tanvisDataProviders = 'comma';
+    commaList.textContent = dataProviders.join(', ');
+    content.replaceChildren(label, doc.createTextNode(' '), commaList);
+  }
+
+  function normalizeProviders(providers) {
+    if (!Array.isArray(providers)) {
+      return [];
+    }
+
+    return [...new Set(
+      providers
+        .filter((provider) => typeof provider === 'string')
+        .map((provider) => provider.trim())
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b));
+  }
+
+  function ensureContentStructure$5(element) {
+    if (element.__tanvisDataProvidersContent?.isConnected) {
+      return element.__tanvisDataProvidersContent;
+    }
+
+    clearElement(element);
+
+    const doc = element?.ownerDocument || document;
+    const content = doc.createElement('div');
+    content.dataset.tanvisDataProviders = 'content';
+    element.appendChild(content);
+    element.__tanvisDataProvidersContent = content;
+    return content;
+  }
+
+  function clearProviderSourceSubscription(element) {
+    const cleanup = element?.__tanvisDataProvidersSourceCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
+
+    delete element.__tanvisDataProvidersSourceCleanup;
+  }
+
+  function normalizeValue$6(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  const dataProvidersAdapter = createDataProvidersAdapter();
+
+  function renderDataProviders(element, config) {
+    dataProvidersAdapter.render(element, config);
   }
 
   const SAFE_PROTOCOLS = new Set(['http:', 'https:']);
@@ -3422,25 +3854,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel$3(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   function createTableContainer$3({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -3569,7 +3983,7 @@ div[data-tanvis-controls="species-selector"] {
   async function fetchTaxonGroupsMap$2(apiBase) {
     try {
       const resourceUrl = resolveResourceUrl$6(apiBase, 'taxon-groups');
-      const payload = await fetchJson$9(resourceUrl.toString(), 'Failed to load taxon groups');
+      const payload = await fetchJson$a(resourceUrl.toString(), 'Failed to load taxon groups');
       const groups = getListData$5(payload);
       const map = new Map();
       for (const group of groups) {
@@ -3599,7 +4013,7 @@ div[data-tanvis-controls="species-selector"] {
     pageUrl.searchParams.set('offset', String(offset));
     pageUrl.searchParams.set('sort', sort === 'records' ? '-occurrences_count' : sort === 'tetrads' ? '-grid_square_count' : sort === 'group' ? 'taxon_group__title' : '-first_record_date');
 
-    const payload = await fetchJson$9(pageUrl.toString(), 'Failed to load taxon-stats');
+    const payload = await fetchJson$a(pageUrl.toString(), 'Failed to load taxon-stats');
     return payload || {};
   }
 
@@ -3612,7 +4026,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$9(url, defaultErrorMessage) {
+  async function fetchJson$a(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -3664,21 +4078,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToHigherGeographyIdentifier$2(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function clearControlSubscription$6(element) {
@@ -4001,25 +4401,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel$2(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   function createTableContainer$2({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -4163,7 +4545,7 @@ div[data-tanvis-controls="species-selector"] {
   async function fetchTaxonGroupsMap$1(apiBase) {
     try {
       const resourceUrl = resolveResourceUrl$5(apiBase, 'taxon-groups');
-      const payload = await fetchJson$8(resourceUrl.toString(), 'Failed to load taxon groups');
+      const payload = await fetchJson$9(resourceUrl.toString(), 'Failed to load taxon groups');
       const groups = getListData$4(payload);
       const map = new Map();
       for (const group of groups) {
@@ -4191,7 +4573,7 @@ div[data-tanvis-controls="species-selector"] {
     pageUrl.searchParams.set('limit', String(limit));
     pageUrl.searchParams.set('offset', String(offset));
 
-    const payload = await fetchJson$8(pageUrl.toString(), 'Failed to load taxon-stats');
+    const payload = await fetchJson$9(pageUrl.toString(), 'Failed to load taxon-stats');
     return payload || {};
   }
   function resolveResourceUrl$5(apiBase, resourceName) {
@@ -4203,7 +4585,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$8(url, defaultErrorMessage) {
+  async function fetchJson$9(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -4248,21 +4630,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToHigherGeographyIdentifier$1(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function clearControlSubscription$5(element) {
@@ -4558,25 +4926,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel$1(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   function createTableContainer$1({ Tabulator, pageSize, tableResponsive, link, requestPage, element, loadId, status }) {
@@ -4686,7 +5036,7 @@ div[data-tanvis-controls="species-selector"] {
     pageUrl.searchParams.set('offset', String(offset));
     pageUrl.searchParams.set('sort', sort === 'records' ? '-occurrences_count' : sort === 'tetrads' ? '-grid_square_count' : sort === 'group' ? 'taxon_group__title' : '-last_record_date');
 
-    const payload = await fetchJson$7(pageUrl.toString(), 'Failed to load taxon-stats');
+    const payload = await fetchJson$8(pageUrl.toString(), 'Failed to load taxon-stats');
     return payload || {};
   }
 
@@ -4699,7 +5049,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$7(url, defaultErrorMessage) {
+  async function fetchJson$8(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -4786,7 +5136,7 @@ div[data-tanvis-controls="species-selector"] {
   async function fetchTaxonGroupsMap(apiBase) {
     try {
       const resourceUrl = resolveResourceUrl$4(apiBase, 'taxon-groups');
-      const payload = await fetchJson$7(resourceUrl.toString(), 'Failed to load taxon groups');
+      const payload = await fetchJson$8(resourceUrl.toString(), 'Failed to load taxon groups');
       const groups = getListData$3(payload);
       const map = new Map();
       for (const group of groups) {
@@ -4801,21 +5151,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToHigherGeographyIdentifier(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function clearControlSubscription$4(element) {
@@ -4934,7 +5270,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$6(url, defaultErrorMessage) {
+  async function fetchJson$7(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -4976,7 +5312,7 @@ div[data-tanvis-controls="species-selector"] {
 
     const taxonUrl = resolveResourceUrl$3(apiBase, `taxa/${encodeURIComponent(taxonIdentifier)}`);
     taxonUrl.searchParams.set('include', 'taxon-rank');
-    const payload = await fetchJson$6(taxonUrl.toString(), 'Failed to load taxon rank');
+    const payload = await fetchJson$7(taxonUrl.toString(), 'Failed to load taxon rank');
     const taxon = Array.isArray(payload?.data)
       ? payload.data[0]
       : payload?.data ?? payload;
@@ -5003,7 +5339,7 @@ div[data-tanvis-controls="species-selector"] {
 
   const OCCURRENCES_RESOURCE$1 = 'occurrences';
   const DEFAULT_PAGE_SIZE = 10;
-  const DEFAULT_PLACEHOLDER_TEXT$3 = 'No species selected.';
+  const DEFAULT_PLACEHOLDER_TEXT$4 = 'No species selected.';
 
   // Update this map to change how occurrence attributes are titled in the table.
   const COLUMN_TITLE_OVERRIDES = {
@@ -5016,15 +5352,19 @@ div[data-tanvis-controls="species-selector"] {
     sex: 'Sex',
     life_stage: 'Stage',
     organism_quantity: 'Quantity',
-    higher_geography_identifier: 'VC'
+    higher_geography_identifier: 'Regions',
+    data_provider_name: 'Data provider',
+    data_resource_name: 'Dataset',
+    license: 'License'
   };
+  const EXPECTED_OCCURRENCE_FIELDS = new Set(Object.keys(COLUMN_TITLE_OVERRIDES));
 
   function createRecordsTableAdapter() {
     return {
       name: 'records-table',
       render(element, config) {
         clearControlSubscription$3(element);
-        clearTaxonIdSourceSubscription$6(element);
+        clearTaxonIdSourceSubscription$7(element);
         const status = createVisStatusReporter(element);
         clearElement(element);
         status.showInfo('Loading...');
@@ -5037,7 +5377,7 @@ div[data-tanvis-controls="species-selector"] {
               region: effectiveRegion
             };
 
-        const taxonIdentifier = resolveTaxonIdentifier$4(element, renderConfig);
+        const taxonIdentifier = resolveTaxonIdentifier$5(element, renderConfig);
         const apiBase = resolveApiBase();
         const loadId = (element.__tanvisRecordsTableLoadId || 0) + 1;
         element.__tanvisRecordsTableLoadId = loadId;
@@ -5071,7 +5411,7 @@ div[data-tanvis-controls="species-selector"] {
         }
 
         if (renderConfig.taxonIdSource) {
-          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$6(
+          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$7(
             renderConfig.taxonIdSource,
             (speciesId) => {
               if (!speciesId || (speciesId === element.dataset.visTaxonid && !renderConfig.gridReference)) {
@@ -5178,20 +5518,20 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  function resolveTaxonIdentifier$4(element, config) {
-    const fromConfig = normalizeValue$4(config?.taxonId);
+  function resolveTaxonIdentifier$5(element, config) {
+    const fromConfig = normalizeValue$5(config?.taxonId);
     if (fromConfig) {
       return fromConfig;
     }
 
-    const fromDataset = normalizeValue$4(element?.dataset?.visTaxonid);
+    const fromDataset = normalizeValue$5(element?.dataset?.visTaxonid);
     if (fromDataset) {
       return fromDataset;
     }
     return '';
   }
 
-  function normalizeValue$4(value) {
+  function normalizeValue$5(value) {
     if (typeof value !== 'string') {
       return '';
     }
@@ -5211,7 +5551,7 @@ div[data-tanvis-controls="species-selector"] {
     const doc = element?.ownerDocument || document;
     const placeholder = doc.createElement('div');
     placeholder.dataset.tanvisRecordsTable = 'placeholder';
-    placeholder.textContent = DEFAULT_PLACEHOLDER_TEXT$3;
+    placeholder.textContent = DEFAULT_PLACEHOLDER_TEXT$4;
     element.appendChild(placeholder);
   }
 
@@ -5223,7 +5563,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function buildSummaryText(count, region, gridReference) {
-    const location = normalizeValue$4(gridReference) || formatTableRegionLabel(region);
+    const location = normalizeValue$5(gridReference) || formatTableRegionLabel(region);
     return `${count} records in ${location}`;
   }
 
@@ -5238,25 +5578,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTableRegionLabel(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-    if (normalizedRegion === undefined || normalizedRegion === null || normalizedRegion === '' || normalizedRegion === 'all' || normalizedRegion === 'vc-all' || normalizedRegion === 'all VCs') {
-      return 'all VCs';
-    }
-
-    if (typeof normalizedRegion === 'number') {
-      return `vc${normalizedRegion}`;
-    }
-
-    const candidate = String(normalizedRegion).trim().toLowerCase();
-    if (/^vc\d+$/.test(candidate)) {
-      return candidate;
-    }
-
-    if (/^\d+$/.test(candidate)) {
-      return `vc${candidate}`;
-    }
-
-    return candidate;
+    return formatRegionLabel(region);
   }
 
   // Columns are not fixed since the table shows whatever attributes the occurrences API returns.
@@ -5326,6 +5648,9 @@ div[data-tanvis-controls="species-selector"] {
     const resourceUrl = resolveResourceUrl$3(apiBase, OCCURRENCES_RESOURCE$1);
     const pageUrl = new URL(resourceUrl.toString());
     applyTaxonOccurrenceFilter(pageUrl, taxonIdentifier, taxonInfo);
+    const includes = new Set((pageUrl.searchParams.get('include') || '').split(',').filter(Boolean));
+    includes.add('taxon');
+    pageUrl.searchParams.set('include', [...includes].join(','));
 
     if (region) {
       pageUrl.searchParams.set('higher_geography_identifier[eq]', String(region));
@@ -5339,7 +5664,7 @@ div[data-tanvis-controls="species-selector"] {
     pageUrl.searchParams.set('limit', String(effectivePageSize));
     pageUrl.searchParams.set('offset', String(offset));
 
-    const payload = await fetchJson$6(pageUrl.toString(), 'Failed to load occurrences');
+    const payload = await fetchJson$7(pageUrl.toString(), 'Failed to load occurrences');
     const records = getListData$2(payload).map(transformRecordForDisplay);
     const totalRows = getTotalCount(payload) || records.length;
     const totalPages = Math.max(1, Math.ceil(totalRows / effectivePageSize));
@@ -5351,42 +5676,54 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  // Replaces unique_key/taxon_identifier/from_date/to_date with friendlier Source and Date columns.
+  // Replaces API fields with friendly Source, Taxon and Date columns.
   function transformRecordForDisplay(record) {
     if (!record || typeof record !== 'object') {
       return record;
     }
 
-    const { unique_key, taxon_identifier, from_date, to_date, ...rest } = record;
+    const {
+      unique_key,
+      taxon_identifier,
+      from_date,
+      to_date,
+      taxon__scientific_name,
+      data_provider_name,
+      data_resource_name,
+      license,
+      ...rest
+    } = record;
     const transformed = {};
 
-    if (unique_key !== undefined) {
-      transformed.Source = extractSourceFromUniqueKey(unique_key);
-    }
+    transformed.Taxon = taxon__scientific_name ?? '';
 
     if (from_date !== undefined || to_date !== undefined) {
       transformed.Date = formatDateRange(from_date, to_date);
     }
 
     const occurrenceFields = Object.fromEntries(
-      Object.entries(rest).filter(([field]) => !isHiddenOccurrenceField(field))
+      Object.entries(rest).filter(([field]) => EXPECTED_OCCURRENCE_FIELDS.has(field))
     );
-
-    return { ...transformed, ...occurrenceFields };
-  }
-
-  function isHiddenOccurrenceField(field) {
-    if (field.includes('__')) {
-      return true;
+    const datasetFields = {
+      ...(unique_key !== undefined ? { Source: extractSourceFromUniqueKey(unique_key) } : {}),
+      data_provider_name: data_provider_name ?? '',
+      data_resource_name: data_resource_name ?? '',
+      license: license ?? ''
+    };
+    const orderedOccurrenceFields = {};
+    let datasetFieldsAdded = false;
+    for (const [field, value] of Object.entries(occurrenceFields)) {
+      orderedOccurrenceFields[field] = value;
+      if (field === 'higher_geography_identifier') {
+        Object.assign(orderedOccurrenceFields, datasetFields);
+        datasetFieldsAdded = true;
+      }
+    }
+    if (!datasetFieldsAdded) {
+      Object.assign(orderedOccurrenceFields, datasetFields);
     }
 
-    const normalizedField = field.toLowerCase().replace(/-/g, '_');
-    return normalizedField === 'taxon'
-      || normalizedField.startsWith('taxon__')
-      || normalizedField.startsWith('taxon.')
-      || normalizedField === 'parent_taxa'
-      || normalizedField.startsWith('parent_taxa__')
-      || normalizedField.startsWith('parent_taxa.');
+    return { ...transformed, ...orderedOccurrenceFields };
   }
 
   function extractSourceFromUniqueKey(uniqueKey) {
@@ -5435,7 +5772,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function clearTaxonIdSourceSubscription$6(element) {
+  function clearTaxonIdSourceSubscription$7(element) {
     const cleanup = element?.__tanvisTaxonIdSourceCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -5444,7 +5781,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisTaxonIdSourceCleanup;
   }
 
-  function subscribeToTaxonIdSource$6(taxonIdSourceId, onSpeciesSelected, onTetradClicked) {
+  function subscribeToTaxonIdSource$7(taxonIdSourceId, onSpeciesSelected, onTetradClicked) {
     if (typeof document === 'undefined') {
       return undefined;
     }
@@ -5465,8 +5802,8 @@ div[data-tanvis-controls="species-selector"] {
 
     const handleTetradClicked = (event) => {
       console.log('Tetrad clicked event received:', event);
-      const taxonId = normalizeValue$4(event?.detail?.taxonId);
-      const gridReference = normalizeValue$4(event?.detail?.gridReference);
+      const taxonId = normalizeValue$5(event?.detail?.taxonId);
+      const gridReference = normalizeValue$5(event?.detail?.gridReference);
       if (!taxonId || !gridReference) {
         return;
       }
@@ -5521,6 +5858,748 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderRecordsTable(element, config) {
     recordsTableAdapter.render(element, config);
+  }
+
+  // DEFLATE is a complex format; to read this code, you should probably check the RFC first:
+  // https://tools.ietf.org/html/rfc1951
+  // You may also wish to take a look at the guide I made about this program:
+  // https://gist.github.com/101arrowz/253f31eb5abc3d9275ab943003ffecad
+  // Some of the following code is similar to that of UZIP.js:
+  // https://github.com/photopea/UZIP.js
+  // However, the vast majority of the codebase has diverged from UZIP.js to increase performance and reduce bundle size.
+  // Sometimes 0 will appear where -1 would be more appropriate. This is because using a uint
+  // is better for memory in most engines (I *think*).
+
+  // aliases for shorter compressed code (most minifers don't do this)
+  var u8 = Uint8Array, u16 = Uint16Array, i32 = Int32Array;
+  // fixed length extra bits
+  var fleb = new u8([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, /* unused */ 0, 0, /* impossible */ 0]);
+  // fixed distance extra bits
+  var fdeb = new u8([0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, /* unused */ 0, 0]);
+  // code length index map
+  var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+  // get base, reverse index map from extra bits
+  var freb = function (eb, start) {
+      var b = new u16(31);
+      for (var i = 0; i < 31; ++i) {
+          b[i] = start += 1 << eb[i - 1];
+      }
+      // numbers here are at max 18 bits
+      var r = new i32(b[30]);
+      for (var i = 1; i < 30; ++i) {
+          for (var j = b[i]; j < b[i + 1]; ++j) {
+              r[j] = ((j - b[i]) << 5) | i;
+          }
+      }
+      return { b: b, r: r };
+  };
+  var _a = freb(fleb, 2), fl = _a.b, revfl = _a.r;
+  // we can ignore the fact that the other numbers are wrong; they never happen anyway
+  fl[28] = 258, revfl[258] = 28;
+  var _b = freb(fdeb, 0), revfd = _b.r;
+  // map of value to reverse (assuming 16 bits)
+  var rev = new u16(32768);
+  for (var i = 0; i < 32768; ++i) {
+      // reverse table algorithm from SO
+      var x = ((i & 0xAAAA) >> 1) | ((i & 0x5555) << 1);
+      x = ((x & 0xCCCC) >> 2) | ((x & 0x3333) << 2);
+      x = ((x & 0xF0F0) >> 4) | ((x & 0x0F0F) << 4);
+      rev[i] = (((x & 0xFF00) >> 8) | ((x & 0x00FF) << 8)) >> 1;
+  }
+  // create huffman tree from u8 "map": index -> code length for code index
+  // mb (max bits) must be at most 15
+  // TODO: optimize/split up?
+  var hMap = (function (cd, mb, r) {
+      var s = cd.length;
+      // index
+      var i = 0;
+      // u16 "map": index -> # of codes with bit length = index
+      var l = new u16(mb);
+      // length of cd must be 288 (total # of codes)
+      for (; i < s; ++i) {
+          if (cd[i])
+              ++l[cd[i] - 1];
+      }
+      // u16 "map": index -> minimum code for bit length = index
+      var le = new u16(mb);
+      for (i = 1; i < mb; ++i) {
+          le[i] = (le[i - 1] + l[i - 1]) << 1;
+      }
+      var co;
+      if (r) {
+          // u16 "map": index -> number of actual bits, symbol for code
+          co = new u16(1 << mb);
+          // bits to remove for reverser
+          var rvb = 15 - mb;
+          for (i = 0; i < s; ++i) {
+              // ignore 0 lengths
+              if (cd[i]) {
+                  // num encoding both symbol and bits read
+                  var sv = (i << 4) | cd[i];
+                  // free bits
+                  var r_1 = mb - cd[i];
+                  // start value
+                  var v = le[cd[i] - 1]++ << r_1;
+                  // m is end value
+                  for (var m = v | ((1 << r_1) - 1); v <= m; ++v) {
+                      // every 16 bit value starting with the code yields the same result
+                      co[rev[v] >> rvb] = sv;
+                  }
+              }
+          }
+      }
+      else {
+          co = new u16(s);
+          for (i = 0; i < s; ++i) {
+              if (cd[i]) {
+                  co[i] = rev[le[cd[i] - 1]++] >> (15 - cd[i]);
+              }
+          }
+      }
+      return co;
+  });
+  // fixed length tree
+  var flt = new u8(288);
+  for (var i = 0; i < 144; ++i)
+      flt[i] = 8;
+  for (var i = 144; i < 256; ++i)
+      flt[i] = 9;
+  for (var i = 256; i < 280; ++i)
+      flt[i] = 7;
+  for (var i = 280; i < 288; ++i)
+      flt[i] = 8;
+  // fixed distance tree
+  var fdt = new u8(32);
+  for (var i = 0; i < 32; ++i)
+      fdt[i] = 5;
+  // fixed length map
+  var flm = /*#__PURE__*/ hMap(flt, 9, 0);
+  // fixed distance map
+  var fdm = /*#__PURE__*/ hMap(fdt, 5, 0);
+  // get end of byte
+  var shft = function (p) { return ((p + 7) / 8) | 0; };
+  // typed array slice - allows garbage collector to free original reference,
+  // while being more compatible than .slice
+  var slc = function (v, s, e) {
+      if (e == null || e > v.length)
+          e = v.length;
+      // can't use .constructor in case user-supplied
+      return new u8(v.subarray(s, e));
+  };
+  // error codes
+  var ec = [
+      'unexpected EOF',
+      'invalid block type',
+      'invalid length/literal',
+      'invalid distance',
+      'stream finished',
+      'no stream handler',
+      , // determined by compression function
+      'no callback',
+      'invalid UTF-8 data',
+      'extra field too long',
+      'date not in range 1980-2099',
+      'filename too long',
+      'stream finishing',
+      'invalid zip data'
+      // determined by unknown compression method
+  ];
+  var err = function (ind, msg, nt) {
+      var e = new Error(msg || ec[ind]);
+      e.code = ind;
+      if (Error.captureStackTrace)
+          Error.captureStackTrace(e, err);
+      if (!nt)
+          throw e;
+      return e;
+  };
+  // starting at p, write the minimum number of bits that can hold v to d
+  var wbits = function (d, p, v) {
+      v <<= p & 7;
+      var o = (p / 8) | 0;
+      d[o] |= v;
+      d[o + 1] |= v >> 8;
+  };
+  // starting at p, write the minimum number of bits (>8) that can hold v to d
+  var wbits16 = function (d, p, v) {
+      v <<= p & 7;
+      var o = (p / 8) | 0;
+      d[o] |= v;
+      d[o + 1] |= v >> 8;
+      d[o + 2] |= v >> 16;
+  };
+  // creates code lengths from a frequency table
+  var hTree = function (d, mb) {
+      // Need extra info to make a tree
+      var t = [];
+      for (var i = 0; i < d.length; ++i) {
+          if (d[i])
+              t.push({ s: i, f: d[i] });
+      }
+      var s = t.length;
+      var t2 = t.slice();
+      if (!s)
+          return { t: et, l: 0 };
+      if (s == 1) {
+          var v = new u8(t[0].s + 1);
+          v[t[0].s] = 1;
+          return { t: v, l: 1 };
+      }
+      t.sort(function (a, b) { return a.f - b.f; });
+      // after i2 reaches last ind, will be stopped
+      // freq must be greater than largest possible number of symbols
+      t.push({ s: -1, f: 25001 });
+      var l = t[0], r = t[1], i0 = 0, i1 = 1, i2 = 2;
+      t[0] = { s: -1, f: l.f + r.f, l: l, r: r };
+      // efficient algorithm from UZIP.js
+      // i0 is lookbehind, i2 is lookahead - after processing two low-freq
+      // symbols that combined have high freq, will start processing i2 (high-freq,
+      // non-composite) symbols instead
+      // see https://reddit.com/r/photopea/comments/ikekht/uzipjs_questions/
+      while (i1 != s - 1) {
+          l = t[t[i0].f < t[i2].f ? i0++ : i2++];
+          r = t[i0 != i1 && t[i0].f < t[i2].f ? i0++ : i2++];
+          t[i1++] = { s: -1, f: l.f + r.f, l: l, r: r };
+      }
+      var maxSym = t2[0].s;
+      for (var i = 1; i < s; ++i) {
+          if (t2[i].s > maxSym)
+              maxSym = t2[i].s;
+      }
+      // code lengths
+      var tr = new u16(maxSym + 1);
+      // max bits in tree
+      var mbt = ln(t[i1 - 1], tr, 0);
+      if (mbt > mb) {
+          // more algorithms from UZIP.js
+          // TODO: find out how this code works (debt)
+          //  ind    debt
+          var i = 0, dt = 0;
+          //    left            cost
+          var lft = mbt - mb, cst = 1 << lft;
+          t2.sort(function (a, b) { return tr[b.s] - tr[a.s] || a.f - b.f; });
+          for (; i < s; ++i) {
+              var i2_1 = t2[i].s;
+              if (tr[i2_1] > mb) {
+                  dt += cst - (1 << (mbt - tr[i2_1]));
+                  tr[i2_1] = mb;
+              }
+              else
+                  break;
+          }
+          dt >>= lft;
+          while (dt > 0) {
+              var i2_2 = t2[i].s;
+              if (tr[i2_2] < mb)
+                  dt -= 1 << (mb - tr[i2_2]++ - 1);
+              else
+                  ++i;
+          }
+          for (; i >= 0 && dt; --i) {
+              var i2_3 = t2[i].s;
+              if (tr[i2_3] == mb) {
+                  --tr[i2_3];
+                  ++dt;
+              }
+          }
+          mbt = mb;
+      }
+      return { t: new u8(tr), l: mbt };
+  };
+  // get the max length and assign length codes
+  var ln = function (n, l, d) {
+      return n.s == -1
+          ? Math.max(ln(n.l, l, d + 1), ln(n.r, l, d + 1))
+          : (l[n.s] = d);
+  };
+  // length codes generation
+  var lc = function (c) {
+      var s = c.length;
+      // Note that the semicolon was intentional
+      while (s && !c[--s])
+          ;
+      var cl = new u16(++s);
+      //  ind      num         streak
+      var cli = 0, cln = c[0], cls = 1;
+      var w = function (v) { cl[cli++] = v; };
+      for (var i = 1; i <= s; ++i) {
+          if (c[i] == cln && i != s)
+              ++cls;
+          else {
+              if (!cln && cls > 2) {
+                  for (; cls > 138; cls -= 138)
+                      w(32754);
+                  if (cls > 2) {
+                      w(cls > 10 ? ((cls - 11) << 5) | 28690 : ((cls - 3) << 5) | 12305);
+                      cls = 0;
+                  }
+              }
+              else if (cls > 3) {
+                  w(cln), --cls;
+                  for (; cls > 6; cls -= 6)
+                      w(8304);
+                  if (cls > 2)
+                      w(((cls - 3) << 5) | 8208), cls = 0;
+              }
+              while (cls--)
+                  w(cln);
+              cls = 1;
+              cln = c[i];
+          }
+      }
+      return { c: cl.subarray(0, cli), n: s };
+  };
+  // calculate the length of output from tree, code lengths
+  var clen = function (cf, cl) {
+      var l = 0;
+      for (var i = 0; i < cl.length; ++i)
+          l += cf[i] * cl[i];
+      return l;
+  };
+  // writes a fixed block
+  // returns the new bit pos
+  var wfblk = function (out, pos, dat) {
+      // no need to write 00 as type: TypedArray defaults to 0
+      var s = dat.length;
+      var o = shft(pos + 2);
+      out[o] = s & 255;
+      out[o + 1] = s >> 8;
+      out[o + 2] = out[o] ^ 255;
+      out[o + 3] = out[o + 1] ^ 255;
+      for (var i = 0; i < s; ++i)
+          out[o + i + 4] = dat[i];
+      return (o + 4 + s) * 8;
+  };
+  // writes a block
+  var wblk = function (dat, out, final, syms, lf, df, eb, li, bs, bl, p) {
+      wbits(out, p++, final);
+      ++lf[256];
+      var _a = hTree(lf, 15), dlt = _a.t, mlb = _a.l;
+      var _b = hTree(df, 15), ddt = _b.t, mdb = _b.l;
+      var _c = lc(dlt), lclt = _c.c, nlc = _c.n;
+      var _d = lc(ddt), lcdt = _d.c, ndc = _d.n;
+      var lcfreq = new u16(19);
+      for (var i = 0; i < lclt.length; ++i)
+          ++lcfreq[lclt[i] & 31];
+      for (var i = 0; i < lcdt.length; ++i)
+          ++lcfreq[lcdt[i] & 31];
+      var _e = hTree(lcfreq, 7), lct = _e.t, mlcb = _e.l;
+      var nlcc = 19;
+      for (; nlcc > 4 && !lct[clim[nlcc - 1]]; --nlcc)
+          ;
+      var flen = (bl + 5) << 3;
+      var ftlen = clen(lf, flt) + clen(df, fdt) + eb;
+      var dtlen = clen(lf, dlt) + clen(df, ddt) + eb + 14 + 3 * nlcc + clen(lcfreq, lct) + 2 * lcfreq[16] + 3 * lcfreq[17] + 7 * lcfreq[18];
+      if (bs >= 0 && flen <= ftlen && flen <= dtlen)
+          return wfblk(out, p, dat.subarray(bs, bs + bl));
+      var lm, ll, dm, dl;
+      wbits(out, p, 1 + (dtlen < ftlen)), p += 2;
+      if (dtlen < ftlen) {
+          lm = hMap(dlt, mlb, 0), ll = dlt, dm = hMap(ddt, mdb, 0), dl = ddt;
+          var llm = hMap(lct, mlcb, 0);
+          wbits(out, p, nlc - 257);
+          wbits(out, p + 5, ndc - 1);
+          wbits(out, p + 10, nlcc - 4);
+          p += 14;
+          for (var i = 0; i < nlcc; ++i)
+              wbits(out, p + 3 * i, lct[clim[i]]);
+          p += 3 * nlcc;
+          var lcts = [lclt, lcdt];
+          for (var it = 0; it < 2; ++it) {
+              var clct = lcts[it];
+              for (var i = 0; i < clct.length; ++i) {
+                  var len = clct[i] & 31;
+                  wbits(out, p, llm[len]), p += lct[len];
+                  if (len > 15)
+                      wbits(out, p, (clct[i] >> 5) & 127), p += clct[i] >> 12;
+              }
+          }
+      }
+      else {
+          lm = flm, ll = flt, dm = fdm, dl = fdt;
+      }
+      for (var i = 0; i < li; ++i) {
+          var sym = syms[i];
+          if (sym > 255) {
+              var len = (sym >> 18) & 31;
+              wbits16(out, p, lm[len + 257]), p += ll[len + 257];
+              if (len > 7)
+                  wbits(out, p, (sym >> 23) & 31), p += fleb[len];
+              var dst = sym & 31;
+              wbits16(out, p, dm[dst]), p += dl[dst];
+              if (dst > 3)
+                  wbits16(out, p, (sym >> 5) & 8191), p += fdeb[dst];
+          }
+          else {
+              wbits16(out, p, lm[sym]), p += ll[sym];
+          }
+      }
+      wbits16(out, p, lm[256]);
+      return p + ll[256];
+  };
+  // deflate options (nice << 13) | chain
+  var deo = /*#__PURE__*/ new i32([65540, 131080, 131088, 131104, 262176, 1048704, 1048832, 2114560, 2117632]);
+  // empty
+  var et = /*#__PURE__*/ new u8(0);
+  // compresses data into a raw DEFLATE buffer
+  var dflt = function (dat, lvl, plvl, pre, post, st) {
+      var s = st.z || dat.length;
+      var o = new u8(pre + s + 5 * (1 + Math.ceil(s / 7000)) + post);
+      // writing to this writes to the output buffer
+      var w = o.subarray(pre, o.length - post);
+      var lst = st.l;
+      var pos = (st.r || 0) & 7;
+      if (lvl) {
+          if (pos)
+              w[0] = st.r >> 3;
+          var opt = deo[lvl - 1];
+          var n = opt >> 13, c = opt & 8191;
+          var msk_1 = (1 << plvl) - 1;
+          //    prev 2-byte val map    curr 2-byte val map
+          var prev = st.p || new u16(32768), head = st.h || new u16(msk_1 + 1);
+          var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
+          var hsh = function (i) { return (dat[i] ^ (dat[i + 1] << bs1_1) ^ (dat[i + 2] << bs2_1)) & msk_1; };
+          // 24576 is an arbitrary number of maximum symbols per block
+          // 424 buffer for last block
+          var syms = new i32(25000);
+          // length/literal freq   distance freq
+          var lf = new u16(288), df = new u16(32);
+          //  l/lcnt  exbits  index          l/lind  waitdx          blkpos
+          var lc_1 = 0, eb = 0, i = st.i || 0, li = 0, wi = st.w || 0, bs = 0;
+          for (; i + 2 < s; ++i) {
+              // hash value
+              var hv = hsh(i);
+              // index mod 32768    previous index mod
+              var imod = i & 32767, pimod = head[hv];
+              prev[imod] = pimod;
+              head[hv] = imod;
+              // We always should modify head and prev, but only add symbols if
+              // this data is not yet processed ("wait" for wait index)
+              if (wi <= i) {
+                  // bytes remaining
+                  var rem = s - i;
+                  if ((lc_1 > 7000 || li > 24576) && (rem > 423 || !lst)) {
+                      pos = wblk(dat, w, 0, syms, lf, df, eb, li, bs, i - bs, pos);
+                      li = lc_1 = eb = 0, bs = i;
+                      for (var j = 0; j < 286; ++j)
+                          lf[j] = 0;
+                      for (var j = 0; j < 30; ++j)
+                          df[j] = 0;
+                  }
+                  //  len    dist   chain
+                  var l = 2, d = 0, ch_1 = c, dif = imod - pimod & 32767;
+                  if (rem > 2 && hv == hsh(i - dif)) {
+                      var maxn = Math.min(n, rem) - 1;
+                      var maxd = Math.min(32767, i);
+                      // max possible length
+                      // not capped at dif because decompressors implement "rolling" index population
+                      var ml = Math.min(258, rem);
+                      while (dif <= maxd && --ch_1 && imod != pimod) {
+                          if (dat[i + l] == dat[i + l - dif]) {
+                              var nl = 0;
+                              for (; nl < ml && dat[i + nl] == dat[i + nl - dif]; ++nl)
+                                  ;
+                              if (nl > l) {
+                                  l = nl, d = dif;
+                                  // break out early when we reach "nice" (we are satisfied enough)
+                                  if (nl > maxn)
+                                      break;
+                                  // now, find the rarest 2-byte sequence within this
+                                  // length of literals and search for that instead.
+                                  // Much faster than just using the start
+                                  var mmd = Math.min(dif, nl - 2);
+                                  var md = 0;
+                                  for (var j = 0; j < mmd; ++j) {
+                                      var ti = i - dif + j & 32767;
+                                      var pti = prev[ti];
+                                      var cd = ti - pti & 32767;
+                                      if (cd > md)
+                                          md = cd, pimod = ti;
+                                  }
+                              }
+                          }
+                          // check the previous match
+                          imod = pimod, pimod = prev[imod];
+                          dif += imod - pimod & 32767;
+                      }
+                  }
+                  // d will be nonzero only when a match was found
+                  if (d) {
+                      // store both dist and len data in one int32
+                      // Make sure this is recognized as a len/dist with 28th bit (2^28)
+                      syms[li++] = 268435456 | (revfl[l] << 18) | revfd[d];
+                      var lin = revfl[l] & 31, din = revfd[d] & 31;
+                      eb += fleb[lin] + fdeb[din];
+                      ++lf[257 + lin];
+                      ++df[din];
+                      wi = i + l;
+                      ++lc_1;
+                  }
+                  else {
+                      syms[li++] = dat[i];
+                      ++lf[dat[i]];
+                  }
+              }
+          }
+          for (i = Math.max(i, wi); i < s; ++i) {
+              syms[li++] = dat[i];
+              ++lf[dat[i]];
+          }
+          pos = wblk(dat, w, lst, syms, lf, df, eb, li, bs, i - bs, pos);
+          if (!lst) {
+              st.r = (pos & 7) | w[(pos / 8) | 0] << 3;
+              // shft(pos) now 1 less if pos & 7 != 0
+              pos -= 7;
+              st.h = head, st.p = prev, st.i = i, st.w = wi;
+          }
+      }
+      else {
+          for (var i = st.w || 0; i < s + lst; i += 65535) {
+              // end
+              var e = i + 65535;
+              if (e >= s) {
+                  // write final block
+                  w[(pos / 8) | 0] = lst;
+                  e = s;
+              }
+              pos = wfblk(w, pos + 1, dat.subarray(i, e));
+          }
+          st.i = s;
+      }
+      return slc(o, 0, pre + shft(pos) + post);
+  };
+  // CRC32 table
+  var crct = /*#__PURE__*/ (function () {
+      var t = new Int32Array(256);
+      for (var i = 0; i < 256; ++i) {
+          var c = i, k = 9;
+          while (--k)
+              c = ((c & 1) && -306674912) ^ (c >>> 1);
+          t[i] = c;
+      }
+      return t;
+  })();
+  // CRC32
+  var crc = function () {
+      var c = -1;
+      return {
+          p: function (d) {
+              // closures have awful performance
+              var cr = c;
+              for (var i = 0; i < d.length; ++i)
+                  cr = crct[(cr & 255) ^ d[i]] ^ (cr >>> 8);
+              c = cr;
+          },
+          d: function () { return ~c; }
+      };
+  };
+  // deflate with opts
+  var dopt = function (dat, opt, pre, post, st) {
+      if (!st) {
+          st = { l: 1 };
+          if (opt.dictionary) {
+              var dict = opt.dictionary.subarray(-32768);
+              var newDat = new u8(dict.length + dat.length);
+              newDat.set(dict);
+              newDat.set(dat, dict.length);
+              dat = newDat;
+              st.w = dict.length;
+          }
+      }
+      return dflt(dat, opt.level == null ? 6 : opt.level, opt.mem == null ? (st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20) : (12 + opt.mem), pre, post, st);
+  };
+  // Walmart object spread
+  var mrg = function (a, b) {
+      var o = {};
+      for (var k in a)
+          o[k] = a[k];
+      for (var k in b)
+          o[k] = b[k];
+      return o;
+  };
+  // write bytes
+  var wbytes = function (d, b, v) {
+      for (; v; ++b)
+          d[b] = v, v >>>= 8;
+  };
+  /**
+   * Compresses data with DEFLATE without any wrapper
+   * @param data The data to compress
+   * @param opts The compression options
+   * @returns The deflated version of the data
+   */
+  function deflateSync(data, opts) {
+      return dopt(data, opts || {}, 0, 0);
+  }
+  // flatten a directory structure
+  var fltn = function (d, p, t, o) {
+      for (var k in d) {
+          var val = d[k], n = p + k, op = o;
+          if (Array.isArray(val))
+              op = mrg(o, val[1]), val = val[0];
+          if (ArrayBuffer.isView(val))
+              t[n] = [val, op];
+          else {
+              t[n += '/'] = [new u8(0), op];
+              fltn(val, n, t, o);
+          }
+      }
+  };
+  // text encoder
+  var te = typeof TextEncoder != 'undefined' && /*#__PURE__*/ new TextEncoder();
+  // text decoder
+  var td = typeof TextDecoder != 'undefined' && /*#__PURE__*/ new TextDecoder();
+  // text decoder stream
+  var tds = 0;
+  try {
+      td.decode(et, { stream: true });
+      tds = 1;
+  }
+  catch (e) { }
+  /**
+   * Converts a string into a Uint8Array for use with compression/decompression methods
+   * @param str The string to encode
+   * @param latin1 Whether or not to interpret the data as Latin-1. This should
+   *               not need to be true unless decoding a binary string.
+   * @returns The string encoded in UTF-8/Latin-1 binary
+   */
+  function strToU8(str, latin1) {
+      var i; 
+      if (te)
+          return te.encode(str);
+      var l = str.length;
+      var ar = new u8(str.length + (str.length >> 1));
+      var ai = 0;
+      var w = function (v) { ar[ai++] = v; };
+      for (var i = 0; i < l; ++i) {
+          if (ai + 5 > ar.length) {
+              var n = new u8(ai + 8 + ((l - i) << 1));
+              n.set(ar);
+              ar = n;
+          }
+          var c = str.charCodeAt(i);
+          if (c < 128 || latin1)
+              w(c);
+          else if (c < 2048)
+              w(192 | (c >> 6)), w(128 | (c & 63));
+          else if (c > 55295 && c < 57344)
+              c = 65536 + (c & 1023 << 10) | (str.charCodeAt(++i) & 1023),
+                  w(240 | (c >> 18)), w(128 | ((c >> 12) & 63)), w(128 | ((c >> 6) & 63)), w(128 | (c & 63));
+          else
+              w(224 | (c >> 12)), w(128 | ((c >> 6) & 63)), w(128 | (c & 63));
+      }
+      return slc(ar, 0, ai);
+  }
+  // extra field length
+  var exfl = function (ex) {
+      var le = 0;
+      if (ex) {
+          for (var k in ex) {
+              var l = ex[k].length;
+              if (l > 65535)
+                  err(9);
+              le += l + 4;
+          }
+      }
+      return le;
+  };
+  // write zip header
+  var wzh = function (d, b, f, fn, u, c, ce, co) {
+      var fl = fn.length, ex = f.extra, col = co && co.length;
+      var exl = exfl(ex);
+      wbytes(d, b, ce != null ? 0x2014B50 : 0x4034B50), b += 4;
+      if (ce != null)
+          d[b++] = 20, d[b++] = f.os;
+      d[b] = 20, b += 2; // spec compliance? what's that?
+      d[b++] = (f.flag << 1) | (c < 0 && 8), d[b++] = u && 8;
+      d[b++] = f.compression & 255, d[b++] = f.compression >> 8;
+      var dt = new Date(f.mtime == null ? Date.now() : f.mtime), y = dt.getFullYear() - 1980;
+      if (y < 0 || y > 119)
+          err(10);
+      wbytes(d, b, (y << 25) | ((dt.getMonth() + 1) << 21) | (dt.getDate() << 16) | (dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() >> 1)), b += 4;
+      if (c != -1) {
+          wbytes(d, b, f.crc);
+          wbytes(d, b + 4, c < 0 ? -c - 2 : c);
+          wbytes(d, b + 8, f.size);
+      }
+      wbytes(d, b + 12, fl);
+      wbytes(d, b + 14, exl), b += 16;
+      if (ce != null) {
+          wbytes(d, b, col);
+          wbytes(d, b + 6, f.attrs);
+          wbytes(d, b + 10, ce), b += 14;
+      }
+      d.set(fn, b);
+      b += fl;
+      if (exl) {
+          for (var k in ex) {
+              var exf = ex[k], l = exf.length;
+              wbytes(d, b, +k);
+              wbytes(d, b + 2, l);
+              d.set(exf, b + 4), b += 4 + l;
+          }
+      }
+      if (col)
+          d.set(co, b), b += col;
+      return b;
+  };
+  // write zip footer (end of central directory)
+  var wzf = function (o, b, c, d, e) {
+      wbytes(o, b, 0x6054B50); // skip disk
+      wbytes(o, b + 8, c);
+      wbytes(o, b + 10, c);
+      wbytes(o, b + 12, d);
+      wbytes(o, b + 16, e);
+  };
+  /**
+   * Synchronously creates a ZIP file. Prefer using `zip` for better performance
+   * with more than one file.
+   * @param data The directory structure for the ZIP archive
+   * @param opts The main options, merged with per-file options
+   * @returns The generated ZIP archive
+   */
+  function zipSync(data, opts) {
+      if (!opts)
+          opts = {};
+      var r = {};
+      var files = [];
+      fltn(data, '', r, opts);
+      var o = 0;
+      var tot = 0;
+      for (var fn in r) {
+          var _a = r[fn], file = _a[0], p = _a[1];
+          var compression = p.level == 0 ? 0 : 8;
+          var f = strToU8(fn), s = f.length;
+          var com = p.comment, m = com && strToU8(com), ms = m && m.length;
+          var exl = exfl(p.extra);
+          if (s > 65535)
+              err(11);
+          var d = compression ? deflateSync(file, p) : file, l = d.length;
+          var c = crc();
+          c.p(file);
+          files.push(mrg(p, {
+              size: file.length,
+              crc: c.d(),
+              c: d,
+              f: f,
+              m: m,
+              u: s != fn.length || (m && (com.length != ms)),
+              o: o,
+              compression: compression
+          }));
+          o += 30 + s + exl + l;
+          tot += 76 + 2 * (s + exl) + (ms || 0) + l;
+      }
+      var out = new u8(tot + 22), oe = o, cdl = tot - o;
+      for (var i = 0; i < files.length; ++i) {
+          var f = files[i];
+          wzh(out, f.o, f, f.f, f.u, f.c.length);
+          var badd = 30 + f.f.length + exfl(f.extra);
+          out.set(f.c, f.o + badd);
+          wzh(out, o, f, f.f, f.u, f.c.length, f.o, f.m), o += 16 + badd + (f.m ? f.m.length : 0);
+      }
+      wzf(out, o, files.length, cdl, oe);
+      return out;
   }
 
   function normalizeMapTypeMode(value) {
@@ -5618,25 +6697,81 @@ div[data-tanvis-controls="species-selector"] {
     return `${base}-map-type-switch`;
   }
 
-  function createDownloadButton({ map, controlClassName = 'tanvis-map-download-button' } = {}) {
+  function createDownloadButton({
+    map,
+    getDataProviders,
+    controlClassName = 'tanvis-map-download-button'
+  } = {}) {
     const basePath = resolveAssetBase();
 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = controlClassName;
     button.textContent = 'Download';
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       console.log('download');
 
-      map?.saveMap?.(false, 
-        {
+      if (typeof map?.saveMap !== 'function') {
+        return;
+      }
+
+      try {
+        const svgInfo = {
           text: "Map produced by Tanyptera Project using data from iRecord and NBN Atlas.",
           margin: 10,
-          img: `${basePath}data/images/logo.png`
-        }, 
-        'tanvis-map');
+          img: `${basePath}data/images/logo2.png`
+        };
+
+        if (typeof getDataProviders === 'function') {
+          const imageResult = await map.saveMap(false, svgInfo, false);
+          const imageBytes = await getImageBytes(imageResult);
+          const dataProviders = getDataProviders();
+          const providerNames = Array.isArray(dataProviders)
+            ? dataProviders.filter((provider) => typeof provider === 'string').map((provider) => provider.trim()).filter(Boolean)
+            : [];
+          const providerText = providerNames.length ? `${providerNames.join('\n')}\n` : '';
+          const archive = zipSync({
+            'tanvis-map.png': imageBytes,
+            'data-providers.txt': strToU8(providerText)
+          }, { level: 0 });
+          const archiveUrl = URL.createObjectURL(new Blob([archive], { type: 'application/zip' }));
+          const link = document.createElement('a');
+          link.href = archiveUrl;
+          link.download = 'tanvis-map.zip';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => {
+            if (typeof URL.revokeObjectURL === 'function') {
+              URL.revokeObjectURL(archiveUrl);
+            }
+          }, 0);
+          return;
+        }
+
+        await map.saveMap(false, svgInfo, 'tanvis-map');
+      } catch (error) {
+        console.error('[Tanvis] Failed to download map:', error);
+      }
     });
     return button;
+  }
+
+  async function getImageBytes(imageResult) {
+    if (typeof Blob !== 'undefined' && imageResult instanceof Blob) {
+      return new Uint8Array(await imageResult.arrayBuffer());
+    }
+
+    if (typeof imageResult !== 'string') {
+      throw new TypeError('Map export did not return an image Blob or data URL.');
+    }
+
+    const response = await fetch(imageResult);
+    if (!response.ok) {
+      throw new Error(`Failed to read exported map image (${response.status}).`);
+    }
+
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   function createControlsRow(children, className = 'tanvis-map-controls-row') {
@@ -5673,6 +6808,17 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   const D3_DEPENDENCY_MESSAGE = 'D3 is not available. Include d3.v7.min.js to use Tanvis mapping.';
+
+  const COLOUR_INTERPOLATORS = {
+    cividis: 'interpolateCividis',
+    viridis: 'interpolateViridis',
+    CBblue: 'interpolateBlues',
+    CBpurple: 'interpolatePurples',
+    BuPu: 'interpolateBuPu',
+    PuBuGn: 'interpolatePuBuGn',
+    YlGn: 'interpolateYlGn',
+    YlOrRd: 'interpolateYlOrRd'
+  };
 
   function getD3() {
     // Expose D3 via the global object so unit tests can provide it without
@@ -5716,18 +6862,17 @@ div[data-tanvis-controls="species-selector"] {
     const colourTrans = d3.scaleSequential()
       .domain([minVal, maxVal]);
 
-    switch (colourScale) {
-      case "cividis":
-        colourTrans.interpolator(d3.interpolateCividis);
-        colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourTrans(r.val) }));
-        break;
-      case "viridis":
-        colourTrans.interpolator(d3.interpolateViridis);
-        colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourTrans(r.val) }));
-        break;
-      default:
-        colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourScale }));
-        break;
+    const interpolatorName = COLOUR_INTERPOLATORS[colourScale];
+    if (interpolatorName) {
+      const interpolator = d3[interpolatorName];
+      if (typeof interpolator !== 'function') {
+        throw new Error(`D3 colour interpolator "${interpolatorName}" is not available.`);
+      }
+
+      colourTrans.interpolator(interpolator);
+      colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourTrans(r.val) }));
+    } else {
+      colouredRecs = colouredRecs.map(r => ({ ...r, colour: colourScale }));
     }
 
     //console.log('colouredRecs', colouredRecs);
@@ -5823,13 +6968,14 @@ div[data-tanvis-controls="species-selector"] {
           element.__tanvisControlId === renderConfig.control
         );
         if (!shouldPreserveTaxonIdSourceSubscription) {
-          clearTaxonIdSourceSubscription$5(element);
+          clearTaxonIdSourceSubscription$6(element);
         }
         if (!shouldPreserveControlSubscription) {
           clearControlSubscription$2(element);
         }
 
         const status = createVisStatusReporter(element);
+        updateSpeciesMapDataProviders(element, []);
         const existingMap = element.__tanvisSpeciesMapInstance;
         const shouldReuseExistingMap = Boolean(
           config.reuseExistingMap && existingMap && !config.forceCreateMap
@@ -5908,7 +7054,7 @@ div[data-tanvis-controls="species-selector"] {
 
         if (renderConfig.taxonIdSource) {
           if (!shouldPreserveTaxonIdSourceSubscription) {
-            element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$5(taxonIdSourceId, (speciesId) => {
+            element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$6(taxonIdSourceId, (speciesId) => {
               if (!speciesId || speciesId === element.dataset.visTaxonid) {
                 return;
               }
@@ -5974,6 +7120,7 @@ div[data-tanvis-controls="species-selector"] {
 
         if (canReuseOccurrenceData) {
           element.__tanvisSpeciesRank = cachedOccurrenceContext.rank ?? null;
+          updateSpeciesMapDataProviders(element, cachedOccurrenceRows);
           try {
             applyOccurrenceDataToMap(map, cachedOccurrenceRows, {
               loadId,
@@ -6029,6 +7176,7 @@ div[data-tanvis-controls="species-selector"] {
 
             const occurrenceRows = Array.isArray(rows) ? rows : [];
             element.__tanvisSpeciesMapOccurrenceRows = occurrenceRows;
+            updateSpeciesMapDataProviders(element, occurrenceRows);
             element.__tanvisSpeciesMapOccurrenceContext = {
               apiBase,
               speciesCode,
@@ -6278,7 +7426,10 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     if (showDownloadButton) {
-      rowChildren.push(createDownloadButton({ map: options.map }));
+      rowChildren.push(createDownloadButton({
+        map: options.map,
+        getDataProviders: () => hostElement.__tanvisSpeciesMapDataProviders
+      }));
     }
 
     controls.appendChild(createControlsRow(rowChildren));
@@ -6294,7 +7445,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlId;
   }
 
-  function clearTaxonIdSourceSubscription$5(element) {
+  function clearTaxonIdSourceSubscription$6(element) {
     const cleanup = element?.__tanvisTaxonIdSourceCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -6304,7 +7455,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisTaxonIdSourceId;
   }
 
-  function subscribeToTaxonIdSource$5(taxonIdSourceId, onSpeciesSelected) {
+  function subscribeToTaxonIdSource$6(taxonIdSourceId, onSpeciesSelected) {
     if (typeof document === 'undefined') {
       return undefined;
     }
@@ -6430,7 +7581,7 @@ div[data-tanvis-controls="species-selector"] {
       pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT$3));
       pageUrl.searchParams.set('offset', String(offset));
 
-      const payload = await fetchJson$6(pageUrl.toString(), 'Failed to load occurrences');
+      const payload = await fetchJson$7(pageUrl.toString(), 'Failed to load occurrences');
       const pageRows = getListData$2(payload);
       rows.push(...pageRows);
 
@@ -6442,6 +7593,19 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     return rows;
+  }
+
+  function updateSpeciesMapDataProviders(element, rows) {
+    const dataProviders = [...new Set(
+      rows
+        .map((row) => typeof row?.data_provider_name === 'string' ? row.data_provider_name.trim() : '')
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b));
+
+    element.__tanvisSpeciesMapDataProviders = dataProviders;
+    element.dispatchEvent(new CustomEvent('data-providers-updated', {
+      detail: { dataProviders }
+    }));
   }
 
   function createOccurrenceData(rows = [], opacity = 1, options = {}) {
@@ -6787,13 +7951,13 @@ div[data-tanvis-controls="species-selector"] {
     while (true) {
       const pageUrl = new URL(resourceUrl.toString());
       pageUrl.searchParams.set('include', 'geographic-region');
-      if (Number.isFinite(geographicRegionIdentifier)) {
+      if (geographicRegionIdentifier !== undefined) {
         pageUrl.searchParams.set('higher_geography_identifier[in]', String(geographicRegionIdentifier));
       }
       pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT$2));
       pageUrl.searchParams.set('offset', String(offset));
 
-      const payload = await fetchJson$5(pageUrl.toString(), 'Failed to load grid-square-stats');
+      const payload = await fetchJson$6(pageUrl.toString(), 'Failed to load grid-square-stats');
       const pageRows = getListData$1(payload);
       rows.push(...pageRows);
 
@@ -6816,7 +7980,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$5(url, defaultErrorMessage) {
+  async function fetchJson$6(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -6852,21 +8016,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function regionToGeographicRegionIdentifier(region) {
-    const normalizedRegion = normalizeRegionContractValue(region);
-
-    if (normalizedRegion === 58) {
-      return 58;
-    }
-
-    if (normalizedRegion === 59) {
-      return 59;
-    }
-
-    if (normalizedRegion === 60) {
-      return 60;
-    }
-
-    return undefined;
+    return getRegionApiIdentifier(region);
   }
 
   function getEffectiveRegion$1(config) {
@@ -6993,7 +8143,7 @@ div[data-tanvis-controls="species-selector"] {
     return {
       name: 'temporal-year-chart',
       render(element, config) {
-        clearTaxonIdSourceSubscription$4(element);
+        clearTaxonIdSourceSubscription$5(element);
         clearControlSubscriptions(element);
         const renderConfig = { ...config };
 
@@ -7032,7 +8182,7 @@ div[data-tanvis-controls="species-selector"] {
         }
 
         if (renderConfig.taxonIdSource) {
-          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$4(renderConfig.taxonIdSource, (speciesId) => {
+          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$5(renderConfig.taxonIdSource, (speciesId) => {
             if (!speciesId || speciesId === element.dataset.visTaxonid) {
               return;
             }
@@ -7074,7 +8224,7 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  function subscribeToTaxonIdSource$4(taxonIdSourceId, onSpeciesSelected) {
+  function subscribeToTaxonIdSource$5(taxonIdSourceId, onSpeciesSelected) {
     if (typeof document === 'undefined') {
       return undefined;
     }
@@ -7099,7 +8249,7 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  function clearTaxonIdSourceSubscription$4(element) {
+  function clearTaxonIdSourceSubscription$5(element) {
     const cleanup = element?.__tanvisTaxonIdSourceCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -7261,7 +8411,7 @@ div[data-tanvis-controls="species-selector"] {
       pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT$1));
       pageUrl.searchParams.set('offset', String(offset));
    
-      const payload = await fetchJson$4(pageUrl.toString(), 'Failed to load taxon-year-stats');
+      const payload = await fetchJson$5(pageUrl.toString(), 'Failed to load taxon-year-stats');
 
       console.log('Fetched taxon-year-stats page', offset, payload);
 
@@ -7434,16 +8584,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatTemporalRegionLabel(region) {
-    if (region === undefined || region === null || region === '') {
-      return 'all VCs';
-    }
-
-    const normalized = String(region).trim();
-    if (/^vc\d+$/i.test(normalized)) {
-      return normalized.toLowerCase();
-    }
-
-    return `vc${normalized}`;
+    return formatRegionLabel(region);
   }
 
   function transformTemporalYearChartData(chartRecords, temporalStatsType = 'records') {
@@ -7466,7 +8607,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$4(url, defaultErrorMessage) {
+  async function fetchJson$5(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -7525,12 +8666,338 @@ div[data-tanvis-controls="species-selector"] {
     temporalYearChartAdapter.render(element, config);
   }
 
-  const TAXA_RESOURCE$2 = 'taxa';
-  const DEFAULT_PLACEHOLDER_TEXT$2 = 'No taxon selected';
+  const TAXA_RESOURCE$3 = 'taxa';
+  const DEFAULT_PLACEHOLDER_TEXT$3 = 'No taxon selected';
 
   function createSpeciesNameBlockAdapter() {
     return {
       name: 'species-name-block',
+      render(element, config) {
+        const taxonIdSourceId = config.taxonIdSource || '';
+        const shouldPreserveTaxonIdSourceSubscription = Boolean(
+          element.__tanvisTaxonIdSourceCleanup
+          && element.__tanvisTaxonIdSourceId === taxonIdSourceId
+        );
+
+        if (!shouldPreserveTaxonIdSourceSubscription) {
+          clearTaxonIdSourceSubscription$4(element);
+        }
+
+        if (config.taxonIdSource && !shouldPreserveTaxonIdSourceSubscription) {
+          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$4(taxonIdSourceId, (speciesId) => {
+            if (!speciesId || speciesId === element.dataset.visTaxonid) {
+              return;
+            }
+
+            element.dataset.visTaxonid = speciesId;
+            createSpeciesNameBlockAdapter().render(element, {
+              ...config,
+              taxonId: speciesId
+            });
+          });
+          element.__tanvisTaxonIdSourceId = taxonIdSourceId;
+        }
+
+        const status = createVisStatusReporter(element);
+        const taxonIdentifier = resolveTaxonIdentifier$4(element, config);
+        const content = ensureContentStructure$4(element);
+
+        if (!taxonIdentifier) {
+          status.clear();
+          renderPlaceholder$2(content);
+          return;
+        }
+
+        const loadId = (element.__tanvisSpeciesNameBlockLoadId || 0) + 1;
+        element.__tanvisSpeciesNameBlockLoadId = loadId;
+        element.dataset.visTaxonid = taxonIdentifier;
+
+        fetchTaxon$2({
+          apiBase: resolveApiBase(),
+          taxonIdentifier
+        })
+          .then((taxon) => {
+            if (element.__tanvisSpeciesNameBlockLoadId !== loadId) {
+              return;
+            }
+
+            renderSpeciesNameBlockContent(content, taxon, config);
+            status.clear();
+          })
+          .catch((error) => {
+            if (element.__tanvisSpeciesNameBlockLoadId !== loadId) {
+              return;
+            }
+
+            status.showError(normalizeErrorMessage(error, 'Failed to load taxon details'));
+          });
+      }
+    };
+  }
+
+  function resolveTaxonIdentifier$4(element, config) {
+    const fromDataset = normalizeValue$4(element?.dataset?.visTaxonid);
+    if (fromDataset) {
+      return fromDataset;
+    }
+
+    return normalizeValue$4(config?.taxonId);
+  }
+
+  function normalizeValue$4(value) {
+    if (typeof value !== 'string') {
+      return '';
+    }
+
+    return value.trim();
+  }
+
+  function subscribeToTaxonIdSource$4(taxonIdSourceId, onSpeciesSelected) {
+    if (typeof document === 'undefined') {
+      return undefined;
+    }
+
+    const taxonIdSourceElement = document.getElementById(taxonIdSourceId);
+    if (!taxonIdSourceElement) {
+      return undefined;
+    }
+
+    const onTaxonIdentified = (event) => {
+      const speciesId = event?.detail?.speciesId;
+      if (typeof speciesId !== 'string' || !speciesId.trim()) {
+        return;
+      }
+
+      onSpeciesSelected(speciesId.trim());
+    };
+
+    taxonIdSourceElement.addEventListener('taxon-identified', onTaxonIdentified);
+    return () => {
+      taxonIdSourceElement.removeEventListener('taxon-identified', onTaxonIdentified);
+    };
+  }
+
+  function clearTaxonIdSourceSubscription$4(element) {
+    const cleanup = element?.__tanvisTaxonIdSourceCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
+
+    delete element.__tanvisTaxonIdSourceCleanup;
+    delete element.__tanvisTaxonIdSourceId;
+  }
+
+  async function fetchTaxon$2({ apiBase, taxonIdentifier }) {
+    const taxonUrl = resolveTaxonUrl$2(apiBase, taxonIdentifier);
+    const payload = await fetchJson$4(taxonUrl.toString(), 'Failed to load taxon details');
+    return getTaxonRecord$3(payload);
+  }
+
+  function resolveTaxonUrl$2(apiBase, taxonIdentifier) {
+    const baseUrl = new URL(apiBase, window.location.origin);
+    const pathname = baseUrl.pathname.endsWith('/') ? baseUrl.pathname : `${baseUrl.pathname}/`;
+    baseUrl.pathname = `${pathname}${TAXA_RESOURCE$3}/${encodeURIComponent(taxonIdentifier)}`;
+    baseUrl.search = '';
+    baseUrl.hash = '';
+    return baseUrl;
+  }
+
+  async function fetchJson$4(url, defaultErrorMessage) {
+    logApiRequest(url, { method: 'GET' });
+
+    let response;
+    try {
+      response = await fetch(url);
+    } catch (cause) {
+      throw createApiError({ defaultMessage: defaultErrorMessage, cause });
+    }
+
+    const payload = await parseJsonSafe(response);
+    if (!response.ok) {
+      throw createApiError({ response, payload, defaultMessage: defaultErrorMessage });
+    }
+
+    return payload || {};
+  }
+
+  function getTaxonRecord$3(payload) {
+    if (payload && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+      return payload.data;
+    }
+
+    if (Array.isArray(payload?.data)) {
+      return payload.data[0] || {};
+    }
+
+    if (Array.isArray(payload)) {
+      return payload[0] || {};
+    }
+
+    if (payload && typeof payload === 'object') {
+      return payload;
+    }
+
+    return {};
+  }
+
+  function ensureContentStructure$4(element) {
+    if (element.__tanvisSpeciesNameBlockContent?.isConnected) {
+      return element.__tanvisSpeciesNameBlockContent;
+    }
+
+    clearElement(element);
+
+    const doc = element?.ownerDocument || document;
+    const content = doc.createElement('span');
+    content.dataset.tanvisSpeciesNameBlock = 'content';
+
+    const placeholder = doc.createElement('span');
+    placeholder.dataset.tanvisSpeciesNameBlock = 'placeholder';
+
+    const primary = doc.createElement('span');
+    primary.dataset.tanvisSpeciesNameBlock = 'primary';
+    const primaryText = doc.createElement('span');
+    const primaryScientific = doc.createElement('em');
+    const primaryAuthority = doc.createTextNode('');
+    primary.append(primaryText, primaryScientific, primaryAuthority);
+
+    const secondaryWrapper = doc.createElement('span');
+    secondaryWrapper.dataset.tanvisSpeciesNameBlock = 'secondary';
+    const secondaryText = doc.createElement('span');
+    const secondaryScientific = doc.createElement('em');
+    const secondaryAuthority = doc.createTextNode('');
+    const secondaryOpen = doc.createTextNode(' (');
+    const secondaryClose = doc.createTextNode(')');
+    secondaryWrapper.append(secondaryOpen, secondaryText, secondaryScientific, secondaryAuthority, secondaryClose);
+
+    content.append(placeholder, primary, secondaryWrapper);
+    element.appendChild(content);
+
+    content.__tanvisSpeciesNameBlockNodes = {
+      placeholder,
+      primary,
+      primaryText,
+      primaryScientific,
+      primaryAuthority,
+      secondaryWrapper,
+      secondaryOpen,
+      secondaryText,
+      secondaryScientific,
+      secondaryAuthority,
+      secondaryClose
+    };
+
+    element.__tanvisSpeciesNameBlockContent = content;
+    return content;
+  }
+
+  function renderPlaceholder$2(content) {
+    const nodes = content.__tanvisSpeciesNameBlockNodes;
+    resetNameContent(nodes);
+    nodes.placeholder.textContent = DEFAULT_PLACEHOLDER_TEXT$3;
+    // Keep the placeholder text in the DOM (visibility hidden) so the block retains its layout space.
+    nodes.placeholder.hidden = false;
+    //nodes.placeholder.style.visibility = 'hidden';
+    nodes.placeholder.style.opacity = '0.3';
+    nodes.primary.hidden = true;
+    nodes.secondaryWrapper.hidden = true;
+  }
+
+  function renderSpeciesNameBlockContent(content, taxon, config) {
+    const nodes = content.__tanvisSpeciesNameBlockNodes;
+    resetNameContent(nodes);
+
+    const hasPrimaryName = setNameContent(nodes.primaryText, nodes.primaryScientific, nodes.primaryAuthority, taxon, config?.primaryName, config?.authority === true);
+    const secondaryNameType = normalizeValue$4(config?.secondaryName);
+
+    nodes.placeholder.hidden = true;
+    nodes.primary.hidden = !hasPrimaryName;
+
+    let hasSecondaryName = false;
+    if (secondaryNameType && secondaryNameType !== 'none') {
+      hasSecondaryName = setNameContent(nodes.secondaryText, nodes.secondaryScientific, nodes.secondaryAuthority, taxon, secondaryNameType, config?.authority === true);
+
+      if (hasSecondaryName && !hasPrimaryName) {
+        nodes.secondaryOpen.textContent = '(';
+      } else {
+        nodes.secondaryOpen.textContent = ' (';
+      }
+
+      if (hasSecondaryName) {
+        nodes.secondaryClose.textContent = ')';
+      }
+    }
+
+    nodes.secondaryWrapper.hidden = !hasSecondaryName;
+
+    if (!hasPrimaryName && !hasSecondaryName) {
+      renderPlaceholder$2(content);
+    }
+  }
+
+  function resetNameContent(nodes) {
+    nodes.placeholder.textContent = '';
+    nodes.primaryText.textContent = '';
+    nodes.primaryScientific.textContent = '';
+    nodes.primaryAuthority.textContent = '';
+    nodes.secondaryText.textContent = '';
+    nodes.secondaryScientific.textContent = '';
+    nodes.secondaryAuthority.textContent = '';
+    nodes.placeholder.hidden = true;
+    //nodes.placeholder.style.visibility = '';
+    nodes.placeholder.style.opacity = '';
+    nodes.secondaryOpen.textContent = '';
+    nodes.secondaryClose.textContent = '';
+  }
+
+  function setNameContent(textElement, scientificElement, authorityTextNode, taxon, nameType, includeAuthority) {
+    if (nameType === 'scientific') {
+      const scientificName = normalizeValue$4(taxon?.scientific_name);
+      if (!scientificName) {
+        return false;
+      }
+
+      textElement.hidden = true;
+      scientificElement.hidden = false;
+      scientificElement.textContent = scientificName;
+
+      if (includeAuthority) {
+        const authorship = normalizeValue$4(taxon?.scientific_name_authorship);
+        if (authorship) {
+          authorityTextNode.textContent = ` ${authorship}`;
+        }
+      }
+
+      return true;
+    }
+
+    if (nameType === 'vernacular') {
+      const vernacularName = normalizeValue$4(taxon?.vernacular_name);
+      if (!vernacularName) {
+        return false;
+      }
+
+      scientificElement.hidden = true;
+      textElement.hidden = false;
+      textElement.textContent = vernacularName;
+      return true;
+    }
+
+    return false;
+  }
+
+  const speciesNameBlockAdapter = createSpeciesNameBlockAdapter();
+
+  function renderSpeciesNameBlock(element, config) {
+    speciesNameBlockAdapter.render(element, config);
+  }
+
+  const TAXA_RESOURCE$2 = 'taxa';
+  const DEFAULT_PLACEHOLDER_TEXT$2 = 'No species remarks available.';
+
+  function createSpeciesRemarksBlockAdapter() {
+    return {
+      name: 'species-remarks-block',
       render(element, config) {
         const taxonIdSourceId = config.taxonIdSource || '';
         const shouldPreserveTaxonIdSourceSubscription = Boolean(
@@ -7549,7 +9016,7 @@ div[data-tanvis-controls="species-selector"] {
             }
 
             element.dataset.visTaxonid = speciesId;
-            createSpeciesNameBlockAdapter().render(element, {
+            createSpeciesRemarksBlockAdapter().render(element, {
               ...config,
               taxonId: speciesId
             });
@@ -7563,12 +9030,12 @@ div[data-tanvis-controls="species-selector"] {
 
         if (!taxonIdentifier) {
           status.clear();
-          renderPlaceholder$2(content);
+          renderPlaceholder$1(content);
           return;
         }
 
-        const loadId = (element.__tanvisSpeciesNameBlockLoadId || 0) + 1;
-        element.__tanvisSpeciesNameBlockLoadId = loadId;
+        const loadId = (element.__tanvisSpeciesRemarksBlockLoadId || 0) + 1;
+        element.__tanvisSpeciesRemarksBlockLoadId = loadId;
         element.dataset.visTaxonid = taxonIdentifier;
 
         fetchTaxon$1({
@@ -7576,15 +9043,15 @@ div[data-tanvis-controls="species-selector"] {
           taxonIdentifier
         })
           .then((taxon) => {
-            if (element.__tanvisSpeciesNameBlockLoadId !== loadId) {
+            if (element.__tanvisSpeciesRemarksBlockLoadId !== loadId) {
               return;
             }
 
-            renderSpeciesNameBlockContent(content, taxon, config);
+            renderSpeciesRemarksBlockContent(content, taxon);
             status.clear();
           })
           .catch((error) => {
-            if (element.__tanvisSpeciesNameBlockLoadId !== loadId) {
+            if (element.__tanvisSpeciesRemarksBlockLoadId !== loadId) {
               return;
             }
 
@@ -7700,332 +9167,6 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function ensureContentStructure$3(element) {
-    if (element.__tanvisSpeciesNameBlockContent?.isConnected) {
-      return element.__tanvisSpeciesNameBlockContent;
-    }
-
-    clearElement(element);
-
-    const doc = element?.ownerDocument || document;
-    const content = doc.createElement('span');
-    content.dataset.tanvisSpeciesNameBlock = 'content';
-
-    const placeholder = doc.createElement('span');
-    placeholder.dataset.tanvisSpeciesNameBlock = 'placeholder';
-
-    const primary = doc.createElement('span');
-    primary.dataset.tanvisSpeciesNameBlock = 'primary';
-    const primaryText = doc.createElement('span');
-    const primaryScientific = doc.createElement('em');
-    const primaryAuthority = doc.createTextNode('');
-    primary.append(primaryText, primaryScientific, primaryAuthority);
-
-    const secondaryWrapper = doc.createElement('span');
-    secondaryWrapper.dataset.tanvisSpeciesNameBlock = 'secondary';
-    const secondaryText = doc.createElement('span');
-    const secondaryScientific = doc.createElement('em');
-    const secondaryAuthority = doc.createTextNode('');
-    const secondaryOpen = doc.createTextNode(' (');
-    const secondaryClose = doc.createTextNode(')');
-    secondaryWrapper.append(secondaryOpen, secondaryText, secondaryScientific, secondaryAuthority, secondaryClose);
-
-    content.append(placeholder, primary, secondaryWrapper);
-    element.appendChild(content);
-
-    content.__tanvisSpeciesNameBlockNodes = {
-      placeholder,
-      primary,
-      primaryText,
-      primaryScientific,
-      primaryAuthority,
-      secondaryWrapper,
-      secondaryOpen,
-      secondaryText,
-      secondaryScientific,
-      secondaryAuthority,
-      secondaryClose
-    };
-
-    element.__tanvisSpeciesNameBlockContent = content;
-    return content;
-  }
-
-  function renderPlaceholder$2(content) {
-    const nodes = content.__tanvisSpeciesNameBlockNodes;
-    resetNameContent(nodes);
-    nodes.placeholder.textContent = DEFAULT_PLACEHOLDER_TEXT$2;
-    // Keep the placeholder text in the DOM (visibility hidden) so the block retains its layout space.
-    nodes.placeholder.hidden = false;
-    //nodes.placeholder.style.visibility = 'hidden';
-    nodes.placeholder.style.opacity = '0.3';
-    nodes.primary.hidden = true;
-    nodes.secondaryWrapper.hidden = true;
-  }
-
-  function renderSpeciesNameBlockContent(content, taxon, config) {
-    const nodes = content.__tanvisSpeciesNameBlockNodes;
-    resetNameContent(nodes);
-
-    const hasPrimaryName = setNameContent(nodes.primaryText, nodes.primaryScientific, nodes.primaryAuthority, taxon, config?.primaryName, config?.authority === true);
-    const secondaryNameType = normalizeValue$3(config?.secondaryName);
-
-    nodes.placeholder.hidden = true;
-    nodes.primary.hidden = !hasPrimaryName;
-
-    let hasSecondaryName = false;
-    if (secondaryNameType && secondaryNameType !== 'none') {
-      hasSecondaryName = setNameContent(nodes.secondaryText, nodes.secondaryScientific, nodes.secondaryAuthority, taxon, secondaryNameType, config?.authority === true);
-
-      if (hasSecondaryName && !hasPrimaryName) {
-        nodes.secondaryOpen.textContent = '(';
-      } else {
-        nodes.secondaryOpen.textContent = ' (';
-      }
-
-      if (hasSecondaryName) {
-        nodes.secondaryClose.textContent = ')';
-      }
-    }
-
-    nodes.secondaryWrapper.hidden = !hasSecondaryName;
-
-    if (!hasPrimaryName && !hasSecondaryName) {
-      renderPlaceholder$2(content);
-    }
-  }
-
-  function resetNameContent(nodes) {
-    nodes.placeholder.textContent = '';
-    nodes.primaryText.textContent = '';
-    nodes.primaryScientific.textContent = '';
-    nodes.primaryAuthority.textContent = '';
-    nodes.secondaryText.textContent = '';
-    nodes.secondaryScientific.textContent = '';
-    nodes.secondaryAuthority.textContent = '';
-    nodes.placeholder.hidden = true;
-    //nodes.placeholder.style.visibility = '';
-    nodes.placeholder.style.opacity = '';
-    nodes.secondaryOpen.textContent = '';
-    nodes.secondaryClose.textContent = '';
-  }
-
-  function setNameContent(textElement, scientificElement, authorityTextNode, taxon, nameType, includeAuthority) {
-    if (nameType === 'scientific') {
-      const scientificName = normalizeValue$3(taxon?.scientific_name);
-      if (!scientificName) {
-        return false;
-      }
-
-      textElement.hidden = true;
-      scientificElement.hidden = false;
-      scientificElement.textContent = scientificName;
-
-      if (includeAuthority) {
-        const authorship = normalizeValue$3(taxon?.scientific_name_authorship);
-        if (authorship) {
-          authorityTextNode.textContent = ` ${authorship}`;
-        }
-      }
-
-      return true;
-    }
-
-    if (nameType === 'vernacular') {
-      const vernacularName = normalizeValue$3(taxon?.vernacular_name);
-      if (!vernacularName) {
-        return false;
-      }
-
-      scientificElement.hidden = true;
-      textElement.hidden = false;
-      textElement.textContent = vernacularName;
-      return true;
-    }
-
-    return false;
-  }
-
-  const speciesNameBlockAdapter = createSpeciesNameBlockAdapter();
-
-  function renderSpeciesNameBlock(element, config) {
-    speciesNameBlockAdapter.render(element, config);
-  }
-
-  const TAXA_RESOURCE$1 = 'taxa';
-  const DEFAULT_PLACEHOLDER_TEXT$1 = 'No species remarks available.';
-
-  function createSpeciesRemarksBlockAdapter() {
-    return {
-      name: 'species-remarks-block',
-      render(element, config) {
-        const taxonIdSourceId = config.taxonIdSource || '';
-        const shouldPreserveTaxonIdSourceSubscription = Boolean(
-          element.__tanvisTaxonIdSourceCleanup
-          && element.__tanvisTaxonIdSourceId === taxonIdSourceId
-        );
-
-        if (!shouldPreserveTaxonIdSourceSubscription) {
-          clearTaxonIdSourceSubscription$2(element);
-        }
-
-        if (config.taxonIdSource && !shouldPreserveTaxonIdSourceSubscription) {
-          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$2(taxonIdSourceId, (speciesId) => {
-            if (!speciesId || speciesId === element.dataset.visTaxonid) {
-              return;
-            }
-
-            element.dataset.visTaxonid = speciesId;
-            createSpeciesRemarksBlockAdapter().render(element, {
-              ...config,
-              taxonId: speciesId
-            });
-          });
-          element.__tanvisTaxonIdSourceId = taxonIdSourceId;
-        }
-
-        const status = createVisStatusReporter(element);
-        const taxonIdentifier = resolveTaxonIdentifier$2(element, config);
-        const content = ensureContentStructure$2(element);
-
-        if (!taxonIdentifier) {
-          status.clear();
-          renderPlaceholder$1(content);
-          return;
-        }
-
-        const loadId = (element.__tanvisSpeciesRemarksBlockLoadId || 0) + 1;
-        element.__tanvisSpeciesRemarksBlockLoadId = loadId;
-        element.dataset.visTaxonid = taxonIdentifier;
-
-        fetchTaxon({
-          apiBase: resolveApiBase(),
-          taxonIdentifier
-        })
-          .then((taxon) => {
-            if (element.__tanvisSpeciesRemarksBlockLoadId !== loadId) {
-              return;
-            }
-
-            renderSpeciesRemarksBlockContent(content, taxon);
-            status.clear();
-          })
-          .catch((error) => {
-            if (element.__tanvisSpeciesRemarksBlockLoadId !== loadId) {
-              return;
-            }
-
-            status.showError(normalizeErrorMessage(error, 'Failed to load taxon details'));
-          });
-      }
-    };
-  }
-
-  function resolveTaxonIdentifier$2(element, config) {
-    const fromDataset = normalizeValue$2(element?.dataset?.visTaxonid);
-    if (fromDataset) {
-      return fromDataset;
-    }
-
-    return normalizeValue$2(config?.taxonId);
-  }
-
-  function normalizeValue$2(value) {
-    if (typeof value !== 'string') {
-      return '';
-    }
-
-    return value.trim();
-  }
-
-  function subscribeToTaxonIdSource$2(taxonIdSourceId, onSpeciesSelected) {
-    if (typeof document === 'undefined') {
-      return undefined;
-    }
-
-    const taxonIdSourceElement = document.getElementById(taxonIdSourceId);
-    if (!taxonIdSourceElement) {
-      return undefined;
-    }
-
-    const onTaxonIdentified = (event) => {
-      const speciesId = event?.detail?.speciesId;
-      if (typeof speciesId !== 'string' || !speciesId.trim()) {
-        return;
-      }
-
-      onSpeciesSelected(speciesId.trim());
-    };
-
-    taxonIdSourceElement.addEventListener('taxon-identified', onTaxonIdentified);
-    return () => {
-      taxonIdSourceElement.removeEventListener('taxon-identified', onTaxonIdentified);
-    };
-  }
-
-  function clearTaxonIdSourceSubscription$2(element) {
-    const cleanup = element?.__tanvisTaxonIdSourceCleanup;
-    if (typeof cleanup === 'function') {
-      cleanup();
-    }
-
-    delete element.__tanvisTaxonIdSourceCleanup;
-    delete element.__tanvisTaxonIdSourceId;
-  }
-
-  async function fetchTaxon({ apiBase, taxonIdentifier }) {
-    const taxonUrl = resolveTaxonUrl(apiBase, taxonIdentifier);
-    const payload = await fetchJson$2(taxonUrl.toString(), 'Failed to load taxon details');
-    return getTaxonRecord$1(payload);
-  }
-
-  function resolveTaxonUrl(apiBase, taxonIdentifier) {
-    const baseUrl = new URL(apiBase, window.location.origin);
-    const pathname = baseUrl.pathname.endsWith('/') ? baseUrl.pathname : `${baseUrl.pathname}/`;
-    baseUrl.pathname = `${pathname}${TAXA_RESOURCE$1}/${encodeURIComponent(taxonIdentifier)}`;
-    baseUrl.search = '';
-    baseUrl.hash = '';
-    return baseUrl;
-  }
-
-  async function fetchJson$2(url, defaultErrorMessage) {
-    logApiRequest(url, { method: 'GET' });
-
-    let response;
-    try {
-      response = await fetch(url);
-    } catch (cause) {
-      throw createApiError({ defaultMessage: defaultErrorMessage, cause });
-    }
-
-    const payload = await parseJsonSafe(response);
-    if (!response.ok) {
-      throw createApiError({ response, payload, defaultMessage: defaultErrorMessage });
-    }
-
-    return payload || {};
-  }
-
-  function getTaxonRecord$1(payload) {
-    if (payload && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
-      return payload.data;
-    }
-
-    if (Array.isArray(payload?.data)) {
-      return payload.data[0] || {};
-    }
-
-    if (Array.isArray(payload)) {
-      return payload[0] || {};
-    }
-
-    if (payload && typeof payload === 'object') {
-      return payload;
-    }
-
-    return {};
-  }
-
-  function ensureContentStructure$2(element) {
     if (element.__tanvisSpeciesRemarksBlockContent?.isConnected) {
       return element.__tanvisSpeciesRemarksBlockContent;
     }
@@ -8042,11 +9183,11 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function renderPlaceholder$1(content) {
-    content.textContent = DEFAULT_PLACEHOLDER_TEXT$1;
+    content.textContent = DEFAULT_PLACEHOLDER_TEXT$2;
   }
 
   function renderSpeciesRemarksBlockContent(content, taxon) {
-    const remarks = normalizeValue$2(taxon?.taxon_remarks);
+    const remarks = normalizeValue$3(taxon?.taxon_remarks);
 
     if (!remarks) {
       renderPlaceholder$1(content);
@@ -8092,7 +9233,7 @@ div[data-tanvis-controls="species-selector"] {
         );
 
         if (!shouldPreserveTaxonIdSourceSubscription) {
-          clearTaxonIdSourceSubscription$1(element);
+          clearTaxonIdSourceSubscription$2(element);
         }
         if (!shouldPreserveControlSubscription) {
           clearControlSubscription(element);
@@ -8127,7 +9268,7 @@ div[data-tanvis-controls="species-selector"] {
         }
 
         if (renderConfig.taxonIdSource && !shouldPreserveTaxonIdSourceSubscription) {
-          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$1(taxonIdSourceId, (speciesId) => {
+          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$2(taxonIdSourceId, (speciesId) => {
             if (!speciesId || speciesId === element.dataset.visTaxonid) {
               return;
             }
@@ -8142,8 +9283,8 @@ div[data-tanvis-controls="species-selector"] {
         }
 
         const status = createVisStatusReporter(element);
-        const taxonIdentifier = resolveTaxonIdentifier$1(element, renderConfig);
-        const content = ensureContentStructure$1(element);
+        const taxonIdentifier = resolveTaxonIdentifier$2(element, renderConfig);
+        const content = ensureContentStructure$2(element);
 
         element.dataset.visRegion = normalizeRegionDatasetValue(renderConfig.region);
 
@@ -8188,16 +9329,16 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  function resolveTaxonIdentifier$1(element, config) {
-    const fromDataset = normalizeValue$1(element?.dataset?.visTaxonid);
+  function resolveTaxonIdentifier$2(element, config) {
+    const fromDataset = normalizeValue$2(element?.dataset?.visTaxonid);
     if (fromDataset) {
       return fromDataset;
     }
 
-    return normalizeValue$1(config?.taxonId);
+    return normalizeValue$2(config?.taxonId);
   }
 
-  function normalizeValue$1(value) {
+  function normalizeValue$2(value) {
     if (typeof value !== 'string') {
       return '';
     }
@@ -8213,7 +9354,7 @@ div[data-tanvis-controls="species-selector"] {
     return String(region);
   }
 
-  function subscribeToTaxonIdSource$1(taxonIdSourceId, onSpeciesSelected) {
+  function subscribeToTaxonIdSource$2(taxonIdSourceId, onSpeciesSelected) {
     if (typeof document === 'undefined') {
       return undefined;
     }
@@ -8238,7 +9379,7 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  function clearTaxonIdSourceSubscription$1(element) {
+  function clearTaxonIdSourceSubscription$2(element) {
     const cleanup = element?.__tanvisTaxonIdSourceCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -8296,7 +9437,7 @@ div[data-tanvis-controls="species-selector"] {
     pageUrl.searchParams.set('include', 'taxon');
     pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT));
 
-    const payload = await fetchJson$1(pageUrl.toString(), 'Failed to load taxon-stats');
+    const payload = await fetchJson$2(pageUrl.toString(), 'Failed to load taxon-stats');
     return getRecords(payload);
   }
 
@@ -8317,7 +9458,7 @@ div[data-tanvis-controls="species-selector"] {
 
     pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT));
 
-    const payload = await fetchJson$1(pageUrl.toString(), 'Failed to load taxon-year-stats');
+    const payload = await fetchJson$2(pageUrl.toString(), 'Failed to load taxon-year-stats');
     const yearRows = getRecords(payload);
     return summariseAveRecsByRegion(yearRows);
   }
@@ -8347,7 +9488,7 @@ div[data-tanvis-controls="species-selector"] {
     return baseUrl;
   }
 
-  async function fetchJson$1(url, defaultErrorMessage) {
+  async function fetchJson$2(url, defaultErrorMessage) {
     logApiRequest(url, { method: 'GET' });
 
     let response;
@@ -8385,7 +9526,7 @@ div[data-tanvis-controls="species-selector"] {
     return [];
   }
 
-  function ensureContentStructure$1(element) {
+  function ensureContentStructure$2(element) {
     if (element.__tanvisSpeciesInfoBlockContent?.isConnected) {
       return element.__tanvisSpeciesInfoBlockContent;
     }
@@ -8562,16 +9703,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function formatVcLabel(vcValue) {
-    if (vcValue === undefined || vcValue === null || vcValue === '' || vcValue === 'null') {
-      return 'all VCs';
-    }
-
-    const normalized = String(vcValue).trim();
-    if (/^vc\d+$/i.test(normalized)) {
-      return normalized.toLowerCase();
-    }
-
-    return `vc${normalized}`;
+    return formatRegionLabel(vcValue === 'null' ? '' : vcValue);
   }
 
   function resolveRowVcValue(row) {
@@ -8652,6 +9784,220 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderSpeciesInfoBlock(element, config) {
     speciesInfoBlockAdapter.render(element, config);
+  }
+
+  const TAXA_RESOURCE$1 = 'taxa';
+  const DEFAULT_PLACEHOLDER_TEXT$1 = 'No taxon selected';
+
+  function createSpeciesTaxonomyBlockAdapter() {
+    return {
+      name: 'species-taxonomy-block',
+      render(element, config) {
+        const taxonIdSourceId = config.taxonIdSource || '';
+        const shouldPreserveTaxonIdSourceSubscription = Boolean(
+          element.__tanvisTaxonIdSourceCleanup
+          && element.__tanvisTaxonIdSourceId === taxonIdSourceId
+        );
+
+        if (!shouldPreserveTaxonIdSourceSubscription) {
+          clearTaxonIdSourceSubscription$1(element);
+        }
+
+        if (config.taxonIdSource && !shouldPreserveTaxonIdSourceSubscription) {
+          element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource$1(taxonIdSourceId, (speciesId) => {
+            if (!speciesId || speciesId === element.dataset.visTaxonid) {
+              return;
+            }
+
+            element.dataset.visTaxonid = speciesId;
+            createSpeciesTaxonomyBlockAdapter().render(element, {
+              ...config,
+              taxonId: speciesId
+            });
+          });
+          element.__tanvisTaxonIdSourceId = taxonIdSourceId;
+        }
+
+        const status = createVisStatusReporter(element);
+        const taxonIdentifier = resolveTaxonIdentifier$1(element, config);
+        const content = ensureContentStructure$1(element);
+        const loadId = (element.__tanvisSpeciesTaxonomyBlockLoadId || 0) + 1;
+        element.__tanvisSpeciesTaxonomyBlockLoadId = loadId;
+
+        if (!taxonIdentifier) {
+          status.clear();
+          content.textContent = DEFAULT_PLACEHOLDER_TEXT$1;
+          return;
+        }
+
+        element.dataset.visTaxonid = taxonIdentifier;
+
+        fetchTaxonomy({
+          apiBase: resolveApiBase(),
+          taxonIdentifier,
+          preferCommon: config.preferCommon === true
+        })
+          .then((taxonomy) => {
+            if (element.__tanvisSpeciesTaxonomyBlockLoadId !== loadId) {
+              return;
+            }
+
+            content.textContent = taxonomy || 'No taxonomy available.';
+            status.clear();
+          })
+          .catch((error) => {
+            if (element.__tanvisSpeciesTaxonomyBlockLoadId !== loadId) {
+              return;
+            }
+
+            status.showError(normalizeErrorMessage(error, 'Failed to load taxon taxonomy'));
+          });
+      }
+    };
+  }
+
+  function resolveTaxonIdentifier$1(element, config) {
+    const fromDataset = normalizeValue$1(element?.dataset?.visTaxonid);
+    if (fromDataset) {
+      return fromDataset;
+    }
+
+    return normalizeValue$1(config?.taxonId);
+  }
+
+  function normalizeValue$1(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  function subscribeToTaxonIdSource$1(taxonIdSourceId, onSpeciesSelected) {
+    if (typeof document === 'undefined') {
+      return undefined;
+    }
+
+    const taxonIdSourceElement = document.getElementById(taxonIdSourceId);
+    if (!taxonIdSourceElement) {
+      return undefined;
+    }
+
+    const onTaxonIdentified = (event) => {
+      const speciesId = event?.detail?.speciesId;
+      if (typeof speciesId === 'string' && speciesId.trim()) {
+        onSpeciesSelected(speciesId.trim());
+      }
+    };
+
+    taxonIdSourceElement.addEventListener('taxon-identified', onTaxonIdentified);
+    return () => {
+      taxonIdSourceElement.removeEventListener('taxon-identified', onTaxonIdentified);
+    };
+  }
+
+  function clearTaxonIdSourceSubscription$1(element) {
+    const cleanup = element?.__tanvisTaxonIdSourceCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
+
+    delete element.__tanvisTaxonIdSourceCleanup;
+    delete element.__tanvisTaxonIdSourceId;
+  }
+
+  async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon }) {
+    const visited = new Set();
+    const names = [];
+    let currentIdentifier = taxonIdentifier;
+
+    while (currentIdentifier && !visited.has(currentIdentifier)) {
+      visited.add(currentIdentifier);
+      const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier });
+      const scientificName = normalizeValue$1(taxon?.scientific_name);
+      const vernacularName = normalizeValue$1(taxon?.vernacular_name);
+      if (scientificName === 'Animalia' || vernacularName === 'Animalia') {
+        break;
+      }
+
+      const name = preferCommon
+        ? vernacularName || scientificName
+        : scientificName || vernacularName;
+      if (name) {
+        names.push(name);
+      }
+      currentIdentifier = normalizeValue$1(taxon?.parent_taxon__taxon_identifier);
+    }
+
+    return names.reverse().join('>');
+  }
+
+  async function fetchTaxon({ apiBase, taxonIdentifier }) {
+    const taxonUrl = resolveTaxonUrl(apiBase, taxonIdentifier);
+    taxonUrl.searchParams.set('include', 'parent-taxon');
+    const payload = await fetchJson$1(taxonUrl.toString(), 'Failed to load taxon taxonomy');
+    return getTaxonRecord$1(payload);
+  }
+
+  function resolveTaxonUrl(apiBase, taxonIdentifier) {
+    const baseUrl = new URL(apiBase, window.location.origin);
+    const pathname = baseUrl.pathname.endsWith('/') ? baseUrl.pathname : `${baseUrl.pathname}/`;
+    baseUrl.pathname = `${pathname}${TAXA_RESOURCE$1}/${encodeURIComponent(taxonIdentifier)}`;
+    baseUrl.search = '';
+    baseUrl.hash = '';
+    return baseUrl;
+  }
+
+  async function fetchJson$1(url, defaultErrorMessage) {
+    logApiRequest(url, { method: 'GET' });
+
+    let response;
+    try {
+      response = await fetch(url);
+    } catch (cause) {
+      throw createApiError({ defaultMessage: defaultErrorMessage, cause });
+    }
+
+    const payload = await parseJsonSafe(response);
+    if (!response.ok) {
+      throw createApiError({ response, payload, defaultMessage: defaultErrorMessage });
+    }
+
+    return payload || {};
+  }
+
+  function getTaxonRecord$1(payload) {
+    if (payload && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+      return payload.data;
+    }
+
+    if (Array.isArray(payload?.data)) {
+      return payload.data[0] || {};
+    }
+
+    if (Array.isArray(payload)) {
+      return payload[0] || {};
+    }
+
+    return payload && typeof payload === 'object' ? payload : {};
+  }
+
+  function ensureContentStructure$1(element) {
+    if (element.__tanvisSpeciesTaxonomyBlockContent?.isConnected) {
+      return element.__tanvisSpeciesTaxonomyBlockContent;
+    }
+
+    clearElement(element);
+
+    const doc = element?.ownerDocument || document;
+    const content = doc.createElement('span');
+    content.dataset.tanvisSpeciesTaxonomyBlock = 'content';
+    element.appendChild(content);
+
+    element.__tanvisSpeciesTaxonomyBlockContent = content;
+    return content;
+  }
+
+  const speciesTaxonomyBlockAdapter = createSpeciesTaxonomyBlockAdapter();
+
+  function renderSpeciesTaxonomyBlock(element, config) {
+    speciesTaxonomyBlockAdapter.render(element, config);
   }
 
   const TAXA_RESOURCE = 'taxa';
@@ -9167,6 +10513,7 @@ div[data-tanvis-controls="species-selector"] {
 
     registerRenderer('control-block', renderControlBlock);
     registerRenderer('species-identifier', renderSpeciesIdentifier);
+    registerRenderer('data-providers', renderDataProviders);
     registerRenderer('new-species-table', renderNewSpeciesTable);
     registerRenderer('increasing-species-table', renderIncreasingSpeciesTable);
     registerRenderer('species-absent-table', renderSpeciesAbsentTable);
@@ -9177,6 +10524,7 @@ div[data-tanvis-controls="species-selector"] {
     registerRenderer('species-name-block', renderSpeciesNameBlock);
     registerRenderer('species-remarks-block', renderSpeciesRemarksBlock);
     registerRenderer('species-info-block', renderSpeciesInfoBlock);
+    registerRenderer('species-taxonomy-block', renderSpeciesTaxonomyBlock);
     registerRenderer('species-image', renderSpeciesImage);
     registerRenderer('help-block', renderHelpBlock);
     registerRenderer('general-info-block', renderGeneralInfoBlock);
@@ -9191,7 +10539,7 @@ div[data-tanvis-controls="species-selector"] {
     return elements.map((element) => render(element));
   }
 
-  const version = '1.3.5';
+  const version = '1.3.6';
 
   if (typeof window !== 'undefined') {
     window.Tanvis = window.Tanvis || {};

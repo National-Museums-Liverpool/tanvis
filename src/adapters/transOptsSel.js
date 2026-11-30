@@ -66,10 +66,10 @@ export const transOptsSel = {
     caption: 'GMLRC',
     initZoom: 9,
     bounds: {
-      xmin: 348000,
-      ymin: 379000,
-      xmax: 409000,
-      ymax: 424000
+      xmin: 345000,
+      ymin: 375000,
+      xmax: 415000,
+      ymax: 435000
     },
     centroid: {
       lat: 53.506187,
@@ -81,10 +81,10 @@ export const transOptsSel = {
     caption: 'LERN',
     initZoom: 9,
     bounds: {
-      xmin: 296000,
-      ymin: 394000,
-      xmax: 402000,
-      ymax: 488000
+      xmin: 295000,
+      ymin: 385000,
+      xmax: 405000,
+      ymax: 495000
     },
     centroid: {
       lat: 53.860553,
@@ -96,10 +96,10 @@ export const transOptsSel = {
     caption: 'MB',
     initZoom: 9,
     bounds: {
-      xmin: 298000,
-      ymin: 377000,
-      xmax: 365000,
-      ymax: 428000
+      xmin: 295000,
+      ymin: 365000,
+      xmax: 375000,
+      ymax: 435000
     },
     centroid: {
       lat: 53.514784,
@@ -111,10 +111,10 @@ export const transOptsSel = {
     caption: 'RECORD',
     initZoom: 9,
     bounds: {
-      xmin: 291000,
-      ymin: 335000,
-      xmax: 414000,
-      ymax: 410000
+      xmin: 285000,
+      ymin: 325000,
+      xmax: 415000,
+      ymax: 415000
     },
     centroid: {
       lat: 53.247913,

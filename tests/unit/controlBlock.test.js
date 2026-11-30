@@ -422,7 +422,7 @@ describe('control block species selector', () => {
     expect(element.querySelector('input.tanvis-species-search-input')).toBeNull();
   });
 
-  it('offers configured regions with standard VC and uppercase named-region labels', () => {
+  it('offers configured regions with uppercase named-region labels and MBB for MB', () => {
     const element = document.createElement('div');
     element.id = 'custom-region-control';
     document.body.appendChild(element);
@@ -430,17 +430,20 @@ describe('control block species selector', () => {
     const adapter = createControlBlockAdapter();
     adapter.render(element, {
       region: 'gmlrc',
-      regions: 'vc-59 gmlrc lern mb record',
+      regions: 'vc-59 vc-58 vc-60 vc-all gmlrc lern mb record',
       controlElements: 'region'
     });
 
     const inputs = Array.from(element.querySelectorAll('input[type="radio"]'));
-    expect(inputs.map((input) => input.value)).toEqual(['59', 'GMLRC', 'LERN', 'MB', 'RECORD']);
+    expect(inputs.map((input) => input.value)).toEqual(['59', '58', '60', '', 'GMLRC', 'LERN', 'MB', 'RECORD']);
     expect(inputs.map((input) => input.parentElement.textContent)).toEqual([
       'vc59',
+      'vc58',
+      'vc60',
+      'all',
       'GMLRC',
       'LERN',
-      'MB',
+      'MBB',
       'RECORD'
     ]);
     expect(element.dataset.visRegion).toBe('GMLRC');

@@ -32,6 +32,8 @@ describe('renderDataProviders', () => {
     });
 
     const list = element.querySelector('[data-tanvis-data-providers="list"]');
+    expect(element.querySelector('[data-tanvis-data-providers="label"]').textContent).toBe('Data providers:');
+    expect(list.previousElementSibling).toBe(element.querySelector('[data-tanvis-data-providers="label"]'));
     expect(Array.from(list.children, (item) => item.textContent)).toEqual(['Alpha', 'Zulu']);
     expect(list.parentElement.style.fontSize).toBe('18px');
 
@@ -58,6 +60,22 @@ describe('renderDataProviders', () => {
     });
 
     expect(element.querySelector('[data-tanvis-data-providers="comma"]').textContent).toBe('Alpha, Beta');
+    expect(element.textContent).toBe('Data providers: Alpha, Beta');
+  });
+
+  it('shows the label when no providers are available', () => {
+    const speciesMap = document.createElement('div');
+    speciesMap.id = 'species-map';
+    speciesMap.dataset.visType = 'species-map';
+    document.body.appendChild(speciesMap);
+
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    renderDataProviders(element, {
+      providerSource: 'species-map'
+    });
+
+    expect(element.textContent).toBe('Data providers: No data providers available.');
   });
 
   it('reports an error when the provider source is not a species map', () => {

@@ -4,6 +4,13 @@ import { DEFAULT_CONTROL_REGION_VALUES, REGION_ATTRIBUTE_VALUES, normalizeRegion
 
 export { normalizeRegionContractValue };
 
+const REGION_CONTROL_LABELS = {
+  gmlrc: 'GMLRC',
+  lern: 'LERN',
+  mb: 'MBB',
+  record: 'RECORD'
+};
+
 function normalizeRegionSelectionValue(value) {
   const normalized = normalizeRegionContractValue(value);
   if (normalized === '') {
@@ -35,7 +42,10 @@ function createRegionOptions(regions) {
     } else if (typeof normalized === 'number') {
       options.push({ label: `vc${normalized}`, value: String(normalized) });
     } else {
-      options.push({ label: normalized, value: normalized });
+      options.push({
+        label: REGION_CONTROL_LABELS[regionValue] || normalized,
+        value: normalized
+      });
     }
   }
 
