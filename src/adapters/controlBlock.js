@@ -6,7 +6,7 @@ import { createSpeciesSearchControls } from '../controls/speciesSearchControls.j
 import { publishControlEvent } from '../controls/controlBus.js';
 import { resolveApiBase } from '../config/apiBase.js';
 
-const CONTROL_ELEMENT_TOKENS = new Set(['region', 'groups', 'language', 'species']);
+const CONTROL_ELEMENT_TOKENS = new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
 
 export function createControlBlockAdapter() {
   return {
@@ -44,8 +44,7 @@ export function createControlBlockAdapter() {
         });
       }
 
-      if (visibleControls.has('groups') || visibleControls.has('language')) {
-       
+      if (visibleControls.has('groups') || visibleControls.has('order') || visibleControls.has('family') || visibleControls.has('language')) {
         createTaxonGroupControls({
           rootElement: element,
           apiBase: resolveApiBase(),
@@ -54,6 +53,8 @@ export function createControlBlockAdapter() {
           body,
           loadToken,
           showSelector: visibleControls.has('groups'),
+          showOrder: visibleControls.has('order'),
+          showFamily: visibleControls.has('family'),
           showLabelMode: visibleControls.has('language')
         });
       }
@@ -79,12 +80,12 @@ export function createControlBlockAdapter() {
 
 function parseVisibleControls(value) {
   if (typeof value !== 'string') {
-    return new Set(['region', 'groups', 'language', 'species']);
+    return new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
   }
 
   const controls = value.split(/\s+/)
     .map((token) => token.trim())
     .filter((token) => CONTROL_ELEMENT_TOKENS.has(token));
 
-  return new Set(controls.length > 0 ? controls : ['region', 'groups', 'language', 'species']);
+  return new Set(controls.length > 0 ? controls : ['region', 'groups', 'order', 'family', 'language', 'species']);
 }

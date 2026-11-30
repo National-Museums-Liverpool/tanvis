@@ -32,8 +32,6 @@ function createVisTypeSection(visType) {
 
   const { rules } = getVisAttributeSchema(visType);
 
-  console.log(`Creating help block for ${visType} with rules:`, rules);
-
   let exampleHtml = `<div class="tanvis" data-vis-type="${visType}"`;
   rules
     .filter((rule) => rule.key !== 'type')

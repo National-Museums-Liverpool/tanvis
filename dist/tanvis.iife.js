@@ -401,7 +401,7 @@
         if (typeof(value) === 'undefined' || value === null || value === '') {
           ret.value = rule.defaultValue;
         } else {
-          const allowedVals = new Set(['region', 'groups', 'language', 'species']);
+          const allowedVals = new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
           const vals = value.split(/\s+/).map((token) => token.trim()).filter(Boolean);
           const hasInvalid = vals.some((token) => !allowedVals.has(token));
           if (hasInvalid) {
@@ -413,8 +413,8 @@
         }
         return ret;
       },
-      defaultValue: 'region groups language species',
-      info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, language, species.`
+      defaultValue: 'region groups order family language species',
+      info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, order, family, language, species.`
     }),
     regions: createRule({
       key: 'regions',
@@ -942,9 +942,9 @@
   };
 
   const VIS_TYPE_DESCRIPTIONS = {
-    'control-block': `A control block for selecting geographic region, taxon group, language and taxon.
+    'control-block': `A control block for selecting geographic region, taxon group, order, family, language and taxon.
     Any visualisations on the page can subscribe to it to control their data and rendering.
-    The four elements of the control block can be shown or hidden individually.`,
+    The six elements of the control block can be shown or hidden individually.`,
     'species-identifier': `This is not a visualisation itself but a hidden element that can be 
     used to identify a taxon and provide its taxonId to other visualisations. It provides
     a way to specify a taxonId once and have several visualisations on the page respond to it. 
@@ -2772,7 +2772,18 @@ div[data-tanvis-controls="species-selector"] {
     return labelModeField;
   }
 
-  function createTaxonGroupControls({ rootElement, apiBase, selectedValue = '', labelMode = 'scientific', loadToken, body, showSelector = true, showLabelMode = true }) {
+  function createTaxonGroupControls({
+    rootElement,
+    apiBase,
+    selectedValue = '',
+    labelMode = 'scientific',
+    loadToken,
+    body,
+    showSelector = true,
+    showOrder = false,
+    showFamily = false,
+    showLabelMode = true
+  }) {
     const initialGroupIdFromDataset = rootElement?.dataset?.visGroupid || '';
     const initialSelectedValue = selectedValue || initialGroupIdFromDataset || rootElement?.dataset?.visTaxonGroup || '';
     const initialLabelMode = rootElement?.dataset?.visTaxonGroupLabelMode || rootElement?.dataset?.visLanguage || labelMode || 'scientific';
@@ -2796,6 +2807,8 @@ div[data-tanvis-controls="species-selector"] {
 
     let selectField = null;
     let select = null;
+    let orderControls = null;
+    let familyControls = null;
 
     if (showSelector) {
       selectField = document.createElement('label');
@@ -2810,14 +2823,40 @@ div[data-tanvis-controls="species-selector"] {
         state.selectedValue = select.value;
         syncRootDataset();
         publishTaxonGroupChange();
+        orderControls?.reload();
+        familyControls?.reload();
       });
 
       selectField.appendChild(select);
       targetBody.appendChild(selectField);
     }
 
-    const status = createVisStatusReporter(targetBody);
-    status.showInfo('Loading taxon groups...');
+    if (showOrder) {
+      orderControls = createTaxonRankControls({
+        rootElement,
+        apiBase,
+        body: targetBody,
+        loadToken,
+        state,
+        rank: 'order',
+        allLabel: 'All orders'
+      });
+    }
+
+    if (showFamily) {
+      familyControls = createTaxonRankControls({
+        rootElement,
+        apiBase,
+        body: targetBody,
+        loadToken,
+        state,
+        rank: 'family',
+        allLabel: 'All families'
+      });
+    }
+
+    const status = select ? createVisStatusReporter(targetBody) : null;
+    status?.showInfo('Loading taxon groups...');
 
     if (showLabelMode) {
       createLanguageControls({
@@ -2835,32 +2874,35 @@ div[data-tanvis-controls="species-selector"] {
 
     renderOptions();
 
-    fetchTaxonGroups(apiBase)
-      .then((groups) => {
-        if (!isCurrentLoad()) {
-          return;
-        }
+    if (select) {
+      fetchTaxonGroups(apiBase)
+        .then((groups) => {
+          if (!isCurrentLoad()) {
+            return;
+          }
 
-        state.groups = groups;
-        status.clear();
-        if (select) {
+          state.groups = groups;
+          status.clear();
           select.disabled = false;
-        }
-        renderOptions();
-      })
-      .catch((error) => {
-        if (!isCurrentLoad()) {
-          return;
-        }
+          renderOptions();
+        })
+        .catch((error) => {
+          if (!isCurrentLoad()) {
+            return;
+          }
 
-        state.groups = [];
-        state.selectedValue = '';
-        status.showError(`${normalizeErrorMessage(error, 'Unable to load taxon groups')}. Showing All groups only.`);
-        if (select) {
+          const groupChanged = state.selectedValue !== '';
+          state.groups = [];
+          state.selectedValue = '';
+          status.showError(`${normalizeErrorMessage(error, 'Unable to load taxon groups')}. Showing All groups only.`);
           select.disabled = false;
-        }
-        renderOptions();
-      });
+          renderOptions();
+          if (groupChanged) {
+            orderControls?.reload();
+            familyControls?.reload();
+          }
+        });
+    }
 
     return targetBody;
 
@@ -2870,6 +2912,7 @@ div[data-tanvis-controls="species-selector"] {
         return;
       }
 
+      const previousSelectedValue = state.selectedValue;
       const currentSelectedValue = state.selectedValue;
       select.innerHTML = '';
 
@@ -2897,6 +2940,10 @@ div[data-tanvis-controls="species-selector"] {
       }
 
       syncRootDataset();
+      if (previousSelectedValue !== state.selectedValue) {
+        orderControls?.reload();
+        familyControls?.reload();
+      }
     }
 
     function syncRootDataset() {
@@ -2941,9 +2988,109 @@ div[data-tanvis-controls="species-selector"] {
     }
   }
 
+  function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state, rank, allLabel }) {
+    const pluralRank = rank === 'family' ? 'families' : `${rank}s`;
+    const displayRank = rank.charAt(0).toUpperCase() + rank.slice(1);
+    const field = document.createElement('div');
+    field.className = 'tanvis-controls-field tanvis-controls-gap-top';
+    field.dataset.tanvisControls = rank;
+
+    const select = document.createElement('select');
+    select.className = 'tanvis-controls-select';
+    select.setAttribute('aria-label', displayRank);
+    if (rootElement?.id) {
+      select.id = `${rootElement.id}-${rank}`;
+    }
+    select.disabled = true;
+    field.appendChild(select);
+    body.appendChild(field);
+
+    const status = createVisStatusReporter(field);
+    let taxa = [];
+    let requestToken = 0;
+
+    const renderOptions = () => {
+      const selectedValue = select.value;
+      select.replaceChildren();
+
+      const allOption = document.createElement('option');
+      allOption.value = '';
+      allOption.textContent = allLabel;
+      select.appendChild(allOption);
+
+      for (const taxon of taxa) {
+        const scientificName = normalizeScientificName(taxon?.scientific_name);
+        if (!scientificName) {
+          continue;
+        }
+
+        const option = document.createElement('option');
+        option.value = String(taxon?.taxon_identifier || taxon?.identifier || taxon?.id || scientificName);
+        option.textContent = scientificName;
+        select.appendChild(option);
+      }
+
+      select.value = selectedValue;
+    };
+
+    const reload = () => {
+      const currentRequestToken = ++requestToken;
+      taxa = [];
+      select.disabled = true;
+      renderOptions();
+      status.showInfo(`Loading ${pluralRank}...`);
+
+      fetchTaxaByRank(apiBase, state.selectedValue, rank, pluralRank)
+        .then((nextTaxa) => {
+          if (!isCurrentLoad() || requestToken !== currentRequestToken) {
+            return;
+          }
+
+          taxa = nextTaxa;
+          status.clear();
+          select.disabled = false;
+          renderOptions();
+        })
+        .catch((error) => {
+          if (!isCurrentLoad() || requestToken !== currentRequestToken) {
+            return;
+          }
+
+          taxa = [];
+          status.showError(`${normalizeErrorMessage(error, `Unable to load ${pluralRank}`)}. Showing ${allLabel} only.`);
+          select.disabled = false;
+          renderOptions();
+        });
+    };
+
+    const isCurrentLoad = () => !rootElement
+      || rootElement.__tanvisControlBlockLoadToken === loadToken;
+
+    renderOptions();
+    reload();
+
+    return { reload };
+  }
+
+  function normalizeScientificName(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
   async function fetchTaxonGroups(apiBase) {
     const resourceUrl = resolveResourceUrl$8(apiBase, 'taxon-groups');
     const payload = await fetchJson$c(resourceUrl.toString(), 'Failed to load taxon groups');
+    return getListData$7(payload);
+  }
+
+  async function fetchTaxaByRank(apiBase, groupId, rank, pluralRank) {
+    const resourceUrl = resolveResourceUrl$8(apiBase, 'taxa');
+    resourceUrl.searchParams.set('include', groupId ? 'taxon-group,taxon-rank' : 'taxon-rank');
+    resourceUrl.searchParams.set('taxon_rank__rank[eq]', rank);
+    if (groupId) {
+      resourceUrl.searchParams.set('taxon_group__external_key[eq]', groupId);
+    }
+
+    const payload = await fetchJson$c(resourceUrl.toString(), `Failed to load ${pluralRank}`);
     return getListData$7(payload);
   }
 
@@ -3270,7 +3417,7 @@ div[data-tanvis-controls="species-selector"] {
     return typeof override === 'string' && override ? override : DEFAULT_API_BASE;
   }
 
-  const CONTROL_ELEMENT_TOKENS = new Set(['region', 'groups', 'language', 'species']);
+  const CONTROL_ELEMENT_TOKENS = new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
 
   function createControlBlockAdapter() {
     return {
@@ -3308,8 +3455,7 @@ div[data-tanvis-controls="species-selector"] {
           });
         }
 
-        if (visibleControls.has('groups') || visibleControls.has('language')) {
-         
+        if (visibleControls.has('groups') || visibleControls.has('order') || visibleControls.has('family') || visibleControls.has('language')) {
           createTaxonGroupControls({
             rootElement: element,
             apiBase: resolveApiBase(),
@@ -3318,6 +3464,8 @@ div[data-tanvis-controls="species-selector"] {
             body,
             loadToken,
             showSelector: visibleControls.has('groups'),
+            showOrder: visibleControls.has('order'),
+            showFamily: visibleControls.has('family'),
             showLabelMode: visibleControls.has('language')
           });
         }
@@ -3343,14 +3491,14 @@ div[data-tanvis-controls="species-selector"] {
 
   function parseVisibleControls(value) {
     if (typeof value !== 'string') {
-      return new Set(['region', 'groups', 'language', 'species']);
+      return new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
     }
 
     const controls = value.split(/\s+/)
       .map((token) => token.trim())
       .filter((token) => CONTROL_ELEMENT_TOKENS.has(token));
 
-    return new Set(controls.length > 0 ? controls : ['region', 'groups', 'language', 'species']);
+    return new Set(controls.length > 0 ? controls : ['region', 'groups', 'order', 'family', 'language', 'species']);
   }
 
   const controlBlockAdapter = createControlBlockAdapter();
@@ -10376,8 +10524,6 @@ div[data-tanvis-controls="species-selector"] {
     panel.classList.add('tanvis-help-block-section');
 
     const { rules } = getVisAttributeSchema(visType);
-
-    console.log(`Creating help block for ${visType} with rules:`, rules);
 
     let exampleHtml = `<div class="tanvis" data-vis-type="${visType}"`;
     rules

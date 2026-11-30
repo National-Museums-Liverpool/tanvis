@@ -6,7 +6,18 @@ import { logApiRequest } from '../../src/utils/apiRequest.js';
 import { parseTaxonGroupDisplayNames } from '../utils/taxonGroupLabels.js';
 import { createLanguageControls } from './languageControls.js';
 
-export function createTaxonGroupControls({ rootElement, apiBase, selectedValue = '', labelMode = 'scientific', loadToken, body, showSelector = true, showLabelMode = true }) {
+export function createTaxonGroupControls({
+  rootElement,
+  apiBase,
+  selectedValue = '',
+  labelMode = 'scientific',
+  loadToken,
+  body,
+  showSelector = true,
+  showOrder = false,
+  showFamily = false,
+  showLabelMode = true
+}) {
   const initialGroupIdFromDataset = rootElement?.dataset?.visGroupid || '';
   const initialSelectedValue = selectedValue || initialGroupIdFromDataset || rootElement?.dataset?.visTaxonGroup || '';
   const initialLabelMode = rootElement?.dataset?.visTaxonGroupLabelMode || rootElement?.dataset?.visLanguage || labelMode || 'scientific';
@@ -30,6 +41,8 @@ export function createTaxonGroupControls({ rootElement, apiBase, selectedValue =
 
   let selectField = null;
   let select = null;
+  let orderControls = null;
+  let familyControls = null;
 
   if (showSelector) {
     selectField = document.createElement('label');
@@ -44,14 +57,40 @@ export function createTaxonGroupControls({ rootElement, apiBase, selectedValue =
       state.selectedValue = select.value;
       syncRootDataset();
       publishTaxonGroupChange();
+      orderControls?.reload();
+      familyControls?.reload();
     });
 
     selectField.appendChild(select);
     targetBody.appendChild(selectField);
   }
 
-  const status = createVisStatusReporter(targetBody);
-  status.showInfo('Loading taxon groups...');
+  if (showOrder) {
+    orderControls = createTaxonRankControls({
+      rootElement,
+      apiBase,
+      body: targetBody,
+      loadToken,
+      state,
+      rank: 'order',
+      allLabel: 'All orders'
+    });
+  }
+
+  if (showFamily) {
+    familyControls = createTaxonRankControls({
+      rootElement,
+      apiBase,
+      body: targetBody,
+      loadToken,
+      state,
+      rank: 'family',
+      allLabel: 'All families'
+    });
+  }
+
+  const status = select ? createVisStatusReporter(targetBody) : null;
+  status?.showInfo('Loading taxon groups...');
 
   if (showLabelMode) {
     createLanguageControls({
@@ -69,32 +108,35 @@ export function createTaxonGroupControls({ rootElement, apiBase, selectedValue =
 
   renderOptions();
 
-  fetchTaxonGroups(apiBase)
-    .then((groups) => {
-      if (!isCurrentLoad()) {
-        return;
-      }
+  if (select) {
+    fetchTaxonGroups(apiBase)
+      .then((groups) => {
+        if (!isCurrentLoad()) {
+          return;
+        }
 
-      state.groups = groups;
-      status.clear();
-      if (select) {
+        state.groups = groups;
+        status.clear();
         select.disabled = false;
-      }
-      renderOptions();
-    })
-    .catch((error) => {
-      if (!isCurrentLoad()) {
-        return;
-      }
+        renderOptions();
+      })
+      .catch((error) => {
+        if (!isCurrentLoad()) {
+          return;
+        }
 
-      state.groups = [];
-      state.selectedValue = '';
-      status.showError(`${normalizeErrorMessage(error, 'Unable to load taxon groups')}. Showing All groups only.`);
-      if (select) {
+        const groupChanged = state.selectedValue !== '';
+        state.groups = [];
+        state.selectedValue = '';
+        status.showError(`${normalizeErrorMessage(error, 'Unable to load taxon groups')}. Showing All groups only.`);
         select.disabled = false;
-      }
-      renderOptions();
-    });
+        renderOptions();
+        if (groupChanged) {
+          orderControls?.reload();
+          familyControls?.reload();
+        }
+      });
+  }
 
   return targetBody;
 
@@ -104,6 +146,7 @@ export function createTaxonGroupControls({ rootElement, apiBase, selectedValue =
       return;
     }
 
+    const previousSelectedValue = state.selectedValue;
     const currentSelectedValue = state.selectedValue;
     select.innerHTML = '';
 
@@ -131,6 +174,10 @@ export function createTaxonGroupControls({ rootElement, apiBase, selectedValue =
     }
 
     syncRootDataset();
+    if (previousSelectedValue !== state.selectedValue) {
+      orderControls?.reload();
+      familyControls?.reload();
+    }
   }
 
   function syncRootDataset() {
@@ -175,9 +222,109 @@ export function createTaxonGroupControls({ rootElement, apiBase, selectedValue =
   }
 }
 
+function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state, rank, allLabel }) {
+  const pluralRank = rank === 'family' ? 'families' : `${rank}s`;
+  const displayRank = rank.charAt(0).toUpperCase() + rank.slice(1);
+  const field = document.createElement('div');
+  field.className = 'tanvis-controls-field tanvis-controls-gap-top';
+  field.dataset.tanvisControls = rank;
+
+  const select = document.createElement('select');
+  select.className = 'tanvis-controls-select';
+  select.setAttribute('aria-label', displayRank);
+  if (rootElement?.id) {
+    select.id = `${rootElement.id}-${rank}`;
+  }
+  select.disabled = true;
+  field.appendChild(select);
+  body.appendChild(field);
+
+  const status = createVisStatusReporter(field);
+  let taxa = [];
+  let requestToken = 0;
+
+  const renderOptions = () => {
+    const selectedValue = select.value;
+    select.replaceChildren();
+
+    const allOption = document.createElement('option');
+    allOption.value = '';
+    allOption.textContent = allLabel;
+    select.appendChild(allOption);
+
+    for (const taxon of taxa) {
+      const scientificName = normalizeScientificName(taxon?.scientific_name);
+      if (!scientificName) {
+        continue;
+      }
+
+      const option = document.createElement('option');
+      option.value = String(taxon?.taxon_identifier || taxon?.identifier || taxon?.id || scientificName);
+      option.textContent = scientificName;
+      select.appendChild(option);
+    }
+
+    select.value = selectedValue;
+  };
+
+  const reload = () => {
+    const currentRequestToken = ++requestToken;
+    taxa = [];
+    select.disabled = true;
+    renderOptions();
+    status.showInfo(`Loading ${pluralRank}...`);
+
+    fetchTaxaByRank(apiBase, state.selectedValue, rank, pluralRank)
+      .then((nextTaxa) => {
+        if (!isCurrentLoad() || requestToken !== currentRequestToken) {
+          return;
+        }
+
+        taxa = nextTaxa;
+        status.clear();
+        select.disabled = false;
+        renderOptions();
+      })
+      .catch((error) => {
+        if (!isCurrentLoad() || requestToken !== currentRequestToken) {
+          return;
+        }
+
+        taxa = [];
+        status.showError(`${normalizeErrorMessage(error, `Unable to load ${pluralRank}`)}. Showing ${allLabel} only.`);
+        select.disabled = false;
+        renderOptions();
+      });
+  };
+
+  const isCurrentLoad = () => !rootElement
+    || rootElement.__tanvisControlBlockLoadToken === loadToken;
+
+  renderOptions();
+  reload();
+
+  return { reload };
+}
+
+function normalizeScientificName(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 async function fetchTaxonGroups(apiBase) {
   const resourceUrl = resolveResourceUrl(apiBase, 'taxon-groups');
   const payload = await fetchJson(resourceUrl.toString(), 'Failed to load taxon groups');
+  return getListData(payload);
+}
+
+async function fetchTaxaByRank(apiBase, groupId, rank, pluralRank) {
+  const resourceUrl = resolveResourceUrl(apiBase, 'taxa');
+  resourceUrl.searchParams.set('include', groupId ? 'taxon-group,taxon-rank' : 'taxon-rank');
+  resourceUrl.searchParams.set('taxon_rank__rank[eq]', rank);
+  if (groupId) {
+    resourceUrl.searchParams.set('taxon_group__external_key[eq]', groupId);
+  }
+
+  const payload = await fetchJson(resourceUrl.toString(), `Failed to load ${pluralRank}`);
   return getListData(payload);
 }
 

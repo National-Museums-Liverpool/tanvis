@@ -296,7 +296,7 @@ const RULES = {
       if (typeof(value) === 'undefined' || value === null || value === '') {
         ret.value = rule.defaultValue;
       } else {
-        const allowedVals = new Set(['region', 'groups', 'language', 'species']);
+        const allowedVals = new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
         const vals = value.split(/\s+/).map((token) => token.trim()).filter(Boolean);
         const hasInvalid = vals.some((token) => !allowedVals.has(token));
         if (hasInvalid) {
@@ -308,8 +308,8 @@ const RULES = {
       }
       return ret;
     },
-    defaultValue: 'region groups language species',
-    info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, language, species.`
+    defaultValue: 'region groups order family language species',
+    info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, order, family, language, species.`
   }),
   regions: createRule({
     key: 'regions',
@@ -838,9 +838,9 @@ const VIS_TYPE_RULE_SETS = {
 };
 
 const VIS_TYPE_DESCRIPTIONS = {
-  'control-block': `A control block for selecting geographic region, taxon group, language and taxon.
+  'control-block': `A control block for selecting geographic region, taxon group, order, family, language and taxon.
     Any visualisations on the page can subscribe to it to control their data and rendering.
-    The four elements of the control block can be shown or hidden individually.`,
+    The six elements of the control block can be shown or hidden individually.`,
   'species-identifier': `This is not a visualisation itself but a hidden element that can be 
     used to identify a taxon and provide its taxonId to other visualisations. It provides
     a way to specify a taxonId once and have several visualisations on the page respond to it. 
