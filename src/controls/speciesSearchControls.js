@@ -3,7 +3,7 @@ import { createVisStatusReporter } from '../utils/visStatus.js';
 import { logApiRequest } from '../utils/apiRequest.js';
 
 const SPECIES_SEARCH_DEBOUNCE_MS = 300;
-const SPECIES_SEARCH_LIMIT = 10;
+const SPECIES_SEARCH_LIMIT = 100;
 
 export function createSpeciesSearchControls({ rootElement, apiBase, body, loadToken }) {
   if (!body) {
@@ -87,6 +87,7 @@ export function createSpeciesSearchControls({ rootElement, apiBase, body, loadTo
       apiBase,
       query,
       searchField,
+      sortField: searchState.searchMode === 'vernacular' ? 'taxon__vernacular_name' : 'taxon__scientific_name',
       taxonGroupExternalKey
     }).then((taxa) => {
       if (!isCurrentLoad() || searchState.activeRequestToken !== currentRequestToken) {
@@ -209,7 +210,7 @@ export function createSpeciesSearchControls({ rootElement, apiBase, body, loadTo
   return panel;
 }
 
-async function fetchSuggestedTaxa({ apiBase, query, searchField, taxonGroupExternalKey }) {
+async function fetchSuggestedTaxa({ apiBase, query, searchField, sortField, taxonGroupExternalKey }) {
   if (!query) {
     return [];
   }
@@ -217,6 +218,7 @@ async function fetchSuggestedTaxa({ apiBase, query, searchField, taxonGroupExter
   const resourceUrl = resolveResourceUrl(apiBase, 'taxon-stats');
   const url = new URL(resourceUrl.toString());
   url.searchParams.set(`${searchField}[contains]`, query);
+  url.searchParams.set('sort', sortField);
   url.searchParams.set('include', taxonGroupExternalKey ? 'taxon,taxon-group' : 'taxon');
   url.searchParams.set('occurrences_count[gte]', '1');
   url.searchParams.set('higher_geography_identifier[eq]', 'null');

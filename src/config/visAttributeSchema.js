@@ -11,6 +11,7 @@ const KNOWN_VIS_TYPES = [
   'records-table',
   'grid-stats-map',
   'temporal-year-chart',
+  'temporal-phenology-chart',
   'species-name-block',
   'species-remarks-block',
   'species-info-block',
@@ -824,6 +825,7 @@ const VIS_TYPE_RULE_SETS = {
   'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
   'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
   'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
+  'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'region', 'control', 'expand', 'width', 'height'],
   'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'increasing-species-table': ['topN', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'species-absent-table': ['year', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
@@ -862,6 +864,8 @@ const VIS_TYPE_DESCRIPTIONS = {
     configured to show either a line chart or a bar chart. The chart can show either the number 
     of records or the number of grid squares for each year. Alternatively, it can be configured
     to display a control to switch between the two chart types.`,
+  'temporal-phenology-chart': `A chart showing phenology - the seasonal spread of records - for a species. It can be
+    configured to show either a line chart or a bar chart.`,
   'new-species-table': `A table showing newly recorded species between a given start and end date. 
     The table can be filtered by geographic region and taxon group, either directly or via a linked control block.`,
   'increasing-species-table': `A table showing the top 'N' (configurable) increasing 

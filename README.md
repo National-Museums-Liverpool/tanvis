@@ -68,6 +68,7 @@ Tanvis registers the following renderer types. Add an element with class `tanvis
 | `data-providers` | Data providers for a linked species map. |
 | `grid-stats-map` | Map of grid-square statistics (species, records or rarity). |
 | `temporal-year-chart` | Bar or line chart showing records / squares per year for a taxon. |
+| `temporal-phenology-chart` | Bar or line chart showing records by week of year for a taxon. |
 | `new-species-table` | Species recorded for the first time within a date range. |
 | `increasing-species-table` | Top species by frequency trend. |
 | `species-absent-table` | Species not recorded since a given year. |
@@ -94,7 +95,7 @@ The authoritative list of attributes, defaults and descriptions for each rendere
 
 Attributes: `data-vis-region`, `data-vis-regions` (space-separated region options; default `vc-58 vc-59 vc-60 vc-all`), `data-vis-groupid`, `data-vis-language` (`scientific`/`vernacular`), `data-vis-control-elements` (space-separated subset of `region groups order family language species`, default all six), `data-vis-show-data-opts-toggle` and `data-vis-show-data-opts-expanded` (both default `true`). Vice-counties are labelled `vc58`, `vc59` and `vc60`; the new named regions are labelled in uppercase.
 
-The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`), an order dropdown (first option `All orders`), a family dropdown (first option `All families`, with family names always shown scientifically) and a species search. Scientific/Vernacular radio buttons switch taxon-group labels. Selecting an order or family does not yet filter other visualisations. The section can be collapsed with the data options toggle.
+The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`), an order dropdown (first option `All orders`), a family dropdown (first option `All families`, with family names always shown scientifically) and a species search. The species search shows up to 100 matches in a scrollable results panel. Scientific/Vernacular radio buttons switch taxon-group labels. Selecting an order or family does not yet filter other visualisations. The section can be collapsed with the data options toggle.
 
 ```html
 <div id="vc-control" class="tanvis" data-vis-type="control-block"></div>
@@ -188,6 +189,22 @@ Years may be given as `yyyy` or relative `year-n`. Data is fetched from `taxon-y
   data-vis-expand="false"
   data-vis-width="800"
   data-vis-height="600"
+></div>
+```
+
+### Temporal Phenology Chart (`temporal-phenology-chart`)
+
+Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-chart-type` (`line` or `bar`), `data-vis-expand`, `data-vis-width` and `data-vis-height`.
+
+The chart loads occurrences for the selected taxon and region, counts exact-date records (`from_date` equals `to_date`) by ISO week, and displays a single records metric. Week 53 is omitted, following the BRC Charts phenology example. The chart responds to taxon selections and region changes from linked controls. Requires D3, BRC Charts and its stylesheet.
+
+```html
+<div
+  class="tanvis"
+  data-vis-type="temporal-phenology-chart"
+  data-vis-taxonid="NBNORG0000008963"
+  data-vis-chart-type="line"
+  data-vis-region="vc-all"
 ></div>
 ```
 

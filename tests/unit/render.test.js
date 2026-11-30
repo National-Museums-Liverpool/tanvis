@@ -53,6 +53,18 @@ describe('render', () => {
     });
   });
 
+  it('renders temporal-phenology-chart when registered', () => {
+    registerRenderer('temporal-phenology-chart', () => {});
+
+    const element = document.createElement('div');
+    element.dataset.visType = 'temporal-phenology-chart';
+
+    expect(render(element)).toEqual({
+      rendered: true,
+      errors: []
+    });
+  });
+
   it('renders species-identifier when registered', () => {
     registerRenderer('species-identifier', () => {});
 

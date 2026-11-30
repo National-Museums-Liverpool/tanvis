@@ -10,6 +10,7 @@ export { renderRecordsTable } from './recordsTable.js';
 export { renderSpeciesMap } from './speciesMap.js';
 export { renderGridStatsMap } from './gridStatsMap.js';
 export { renderTemporalYearChart } from './temporalYearChart.js';
+export { renderTemporalPhenologyChart } from './temporalPhenologyChart.js';
 export { renderSpeciesNameBlock } from './speciesNameBlock.js';
 export { renderSpeciesRemarksBlock } from './speciesRemarksBlock.js';
 export { renderSpeciesInfoBlock } from './speciesInfoBlock.js';

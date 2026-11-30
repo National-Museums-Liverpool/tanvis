@@ -76,10 +76,11 @@ describe('control block species selector', () => {
     const url = new URL(requestUrl);
     expect(url.pathname).toBe('/api/v1/taxon-stats');
     expect(url.searchParams.get('taxon__scientific_name[contains]')).toBe('bee');
+    expect(url.searchParams.get('sort')).toBe('taxon__scientific_name');
     expect(url.searchParams.get('include')).toBe('taxon');
     expect(url.searchParams.get('occurrences_count[gte]')).toBe('1');
     expect(url.searchParams.get('higher_geography_identifier[eq]')).toBe('null');
-    expect(url.searchParams.get('limit')).toBe('10');
+    expect(url.searchParams.get('limit')).toBe('100');
 
     let selectedSpeciesId = null;
     element.addEventListener('taxon-identified', (event) => {
@@ -637,6 +638,8 @@ describe('control block species selector', () => {
     await new Promise((resolve) => setTimeout(resolve, 350));
 
     const requestUrl = fetchMock.mock.calls.at(-1)?.[0];
-    expect(String(requestUrl)).toContain('taxon__vernacular_name%5Bcontains%5D=honey');
+    const url = new URL(requestUrl);
+    expect(url.searchParams.get('taxon__vernacular_name[contains]')).toBe('honey');
+    expect(url.searchParams.get('sort')).toBe('taxon__vernacular_name');
   });
 });

@@ -313,6 +313,11 @@ const SHARED_STYLES = `
   padding-inline-start: 0;
 }
 
+.tanvis-species-search-results {
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
 .tanvis-species-search-list {
   margin-top: 0;
 }
