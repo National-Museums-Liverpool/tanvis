@@ -825,7 +825,7 @@ const VIS_TYPE_RULE_SETS = {
   'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
   'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
   'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
-  'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'region', 'control', 'expand', 'width', 'height'],
+  'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'recordsColour','region', 'control', 'expand', 'width', 'height'],
   'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'increasing-species-table': ['topN', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'species-absent-table': ['year', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],

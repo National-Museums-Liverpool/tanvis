@@ -379,14 +379,18 @@ describe('renderTemporalYearChart', () => {
 
   it('reacts to control-block region changes and taxonIdSource species selection events', async () => {
     const setChartOptsCalls = [];
+    const temporalCalls = [];
     window.d3 = {};
     window.brccharts = {
-      temporal: () => ({
-        setChartOpts: (opts) => {
-          setChartOptsCalls.push(opts);
-          return Promise.resolve();
-        }
-      })
+      temporal: (opts) => {
+        temporalCalls.push(opts);
+        return {
+          setChartOpts: (nextOpts) => {
+            setChartOptsCalls.push(nextOpts);
+            return Promise.resolve();
+          }
+        };
+      }
     };
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -404,6 +408,7 @@ describe('renderTemporalYearChart', () => {
 
     const controlElement = document.createElement('div');
     controlElement.id = 'control-block';
+    controlElement.dataset.visRegion = 'mb';
     document.body.appendChild(controlElement);
 
     const taxonIdSource = document.createElement('div');
@@ -423,6 +428,8 @@ describe('renderTemporalYearChart', () => {
     });
 
     await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(String(fetchMock.mock.calls[0][0])).toContain('higher_geography_identifier%5Beq%5D=MB');
+    expect(temporalCalls[0].metrics[0].label).toBe('Records (MBB)');
 
     publishControlEvent('control-block', {
       type: 'region-change',

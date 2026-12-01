@@ -5,7 +5,7 @@ import { resolveApiBase } from '../config/apiBase.js';
 import { logApiRequest } from '../utils/apiRequest.js';
 import { D3_DEPENDENCY_MESSAGE } from '../utils/colourMapDots.js';
 import { createRadioGroup } from '../controls/radioGroup.js';
-import { subscribeToControl } from '../controls/controlBus.js';
+import { getLatestControlEvent, subscribeToControl } from '../controls/controlBus.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
 import { formatRegionLabel } from '../utils/region.js';
 import { ensureSharedStyles } from '../styles/sharedStyles.js';
@@ -24,7 +24,10 @@ export function createTemporalYearChartAdapter() {
     render(element, config) {
       clearTaxonIdSourceSubscription(element);
       clearControlSubscriptions(element);
-      const renderConfig = { ...config };
+      const renderConfig = {
+        ...config,
+        region: getEffectiveRegion(config)
+      };
 
       // Remember the currently selected region across taxon changes and
       // stats-type toggles, since renderConfig itself is captured once
@@ -37,10 +40,12 @@ export function createTemporalYearChartAdapter() {
             return;
           }
 
+          const currentRegion = normalizeRegionContractValue(
+            element.__tanvisTemporalYearActiveRegion ?? renderConfig.region
+          );
           const nextRegion = event.region === undefined || event.region === null
-            ? renderConfig.region
-            : event.region;
-          const currentRegion = normalizeRegionContractValue(element.__tanvisTemporalYearActiveRegion ?? renderConfig.region);
+            ? currentRegion
+            : normalizeRegionContractValue(event.region);
 
           if (nextRegion === currentRegion) {
             return;
@@ -101,6 +106,25 @@ export function createTemporalYearChartAdapter() {
         });
     }
   };
+}
+
+function getEffectiveRegion(config) {
+  const configuredRegion = normalizeRegionContractValue(config.region);
+  if (!config.control || typeof document === 'undefined') {
+    return configuredRegion;
+  }
+
+  const controlElement = document.getElementById(config.control);
+  if (controlElement && Object.prototype.hasOwnProperty.call(controlElement.dataset, 'visRegion')) {
+    return normalizeRegionContractValue(controlElement.dataset.visRegion);
+  }
+
+  const latestEvent = getLatestControlEvent(config.control);
+  if (latestEvent?.type === 'region-change' && latestEvent.region !== undefined && latestEvent.region !== null) {
+    return normalizeRegionContractValue(latestEvent.region);
+  }
+
+  return configuredRegion;
 }
 
 function subscribeToTaxonIdSource(taxonIdSourceId, onSpeciesSelected) {

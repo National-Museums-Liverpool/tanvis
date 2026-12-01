@@ -194,9 +194,9 @@ Years may be given as `yyyy` or relative `year-n`. Data is fetched from `taxon-y
 
 ### Temporal Phenology Chart (`temporal-phenology-chart`)
 
-Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-chart-type` (`line` or `bar`), `data-vis-expand`, `data-vis-width` and `data-vis-height`.
+Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-chart-type` (`line` or `bar`), `data-vis-records-colour`, `data-vis-expand`, `data-vis-width` and `data-vis-height`.
 
-The chart loads occurrences for the selected taxon and region, counts exact-date records (`from_date` equals `to_date`) by ISO week, and displays a single records metric. Week 53 is omitted, following the BRC Charts phenology example. The chart responds to taxon selections and region changes from linked controls. Requires D3, BRC Charts and its stylesheet.
+The chart loads occurrences for the selected taxon and region, counts exact-date records (`from_date` equals `to_date`) by ISO week, and displays a single records metric in the legend as `Records (<region>)`. The y-axis has no label. Week 53 is omitted, following the BRC Charts phenology example. The chart responds to taxon selections and region changes from linked controls. Requires D3, BRC Charts and its stylesheet.
 
 ```html
 <div
@@ -204,6 +204,7 @@ The chart loads occurrences for the selected taxon and region, counts exact-date
   data-vis-type="temporal-phenology-chart"
   data-vis-taxonid="NBNORG0000008963"
   data-vis-chart-type="line"
+  data-vis-records-colour="#1d4ed8"
   data-vis-region="vc-all"
 ></div>
 ```

@@ -17,7 +17,6 @@ describe('renderTemporalPhenologyChart', () => {
     window.brccharts = { temporal };
     document.head.innerHTML += '<link rel="stylesheet" href="brccharts.umd.css">';
 
-    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -41,7 +40,8 @@ describe('renderTemporalPhenologyChart', () => {
       type: 'temporal-phenology-chart',
       taxonId: 'NHMSYS0001234567',
       chartType: 'bar',
-      region: 'vc-58',
+      recordsColour: '#9333ea',
+      region: 'mb',
       width: 500,
       height: 300
     });
@@ -51,7 +51,7 @@ describe('renderTemporalPhenologyChart', () => {
     const requestUrl = new URL(fetchMock.mock.calls[0][0]);
     expect(requestUrl.pathname).toBe('/api/v1/occurrences');
     expect(requestUrl.searchParams.get('taxon_identifier[eq]')).toBe('NHMSYS0001234567');
-    expect(requestUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('58');
+    expect(requestUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('MB');
     expect(requestUrl.searchParams.get('limit')).toBe('10000');
     expect(requestUrl.searchParams.get('offset')).toBe('0');
 
@@ -60,28 +60,19 @@ describe('renderTemporalPhenologyChart', () => {
       periodType: 'week',
       chartStyle: 'bar',
       missingValues: 0,
+      showLegend: true,
+      margin: { left: 40 },
       width: 500,
       height: 300,
-      metrics: [{ prop: 'count', label: 'Records', colour: '#1d4ed8' }]
+      metrics: [{ prop: 'count', label: 'Records (MBB)', colour: '#9333ea' }]
     });
+    expect(options).not.toHaveProperty('axisLeftLabel');
     expect(options.metrics).toHaveLength(1);
     expect(options.data).toHaveLength(52);
     expect(options.data[0]).toEqual({ period: 1, count: 2 });
     expect(options.data[4]).toEqual({ period: 5, count: 1 });
     expect(options.data[51]).toEqual({ period: 52, count: 1 });
     expect(options.data.reduce((total, row) => total + row.count, 0)).toBe(4);
-    expect(consoleLog).toHaveBeenCalledWith(
-      '[temporal-phenology-chart] exact-date occurrence in edge week',
-      { date: '2020-01-01', week: 1 }
-    );
-    expect(consoleLog).toHaveBeenCalledWith(
-      '[temporal-phenology-chart] exact-date occurrence in edge week',
-      { date: '2020-12-24', week: 52 }
-    );
-    expect(consoleLog).toHaveBeenCalledWith(
-      '[temporal-phenology-chart] exact-date occurrence in edge week',
-      { date: '2020-12-31', week: 53 }
-    );
   });
 
   it('refreshes for linked region and taxon changes', async () => {
@@ -92,12 +83,10 @@ describe('renderTemporalPhenologyChart', () => {
     document.head.innerHTML += '<link rel="stylesheet" href="brccharts.umd.css">';
 
     const requestedUrls = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const pendingResponses = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
       requestedUrls.push(new URL(request));
-      return {
-        ok: true,
-        json: async () => ({ data: [] })
-      };
+      return new Promise((resolve) => pendingResponses.push(resolve));
     });
 
     const control = document.createElement('div');
@@ -117,24 +106,66 @@ describe('renderTemporalPhenologyChart', () => {
       type: 'temporal-phenology-chart',
       taxonId: 'TAXON-1',
       control: control.id,
-      taxonIdSource: source.id
+      taxonIdSource: source.id,
+      width: 300
     });
 
     await vi.waitFor(() => expect(requestedUrls).toHaveLength(1));
+    pendingResponses[0]({ ok: true, json: async () => ({ data: [] }) });
     await vi.waitFor(() => expect(temporal).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(element.__tanvisTemporalPhenologyChartInstance).toBe(chartInstance));
+    const chartContainer = element.querySelector('[data-tanvis-temporal-phenology-chart="chart"]');
+    const chartSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chartContainer.appendChild(chartSvg);
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 100,
+      right: 700,
+      bottom: 500,
+      width: 600,
+      height: 400,
+      x: 100,
+      y: 100,
+      toJSON: () => ({})
+    });
+    vi.spyOn(chartSvg, 'getBoundingClientRect').mockReturnValue({
+      left: 250,
+      top: 160,
+      right: 550,
+      bottom: 340,
+      width: 300,
+      height: 180,
+      x: 250,
+      y: 160,
+      toJSON: () => ({})
+    });
     expect(requestedUrls[0].searchParams.get('higher_geography_identifier[eq]')).toBe('58');
 
     publishControlEvent(control.id, { type: 'region-change', region: 59 });
     await vi.waitFor(() => expect(requestedUrls).toHaveLength(2));
+    const loadingIndicator = element.querySelector('[data-tanvis-phenology-loading]');
+    expect(loadingIndicator).not.toBeNull();
+    expect(loadingIndicator.style.left).toBe('150px');
+    expect(loadingIndicator.style.top).toBe('60px');
+    expect(loadingIndicator.style.width).toBe('300px');
+    expect(loadingIndicator.style.height).toBe('180px');
+    expect(element.querySelector('[data-tanvis-temporal-phenology-chart="chart"]')).not.toBeNull();
+    expect(element.querySelector('.tanvis-vis-status')).toBeNull();
+    pendingResponses[1]({ ok: true, json: async () => ({ data: [] }) });
     await vi.waitFor(() => expect(chartInstance.setChartOpts).toHaveBeenCalledTimes(1));
+    expect(chartInstance.setChartOpts.mock.calls[0][0].metrics[0].label).toBe('Records (vc59)');
+    expect(element.querySelector('[data-tanvis-phenology-loading]')).toBeNull();
     expect(requestedUrls[1].searchParams.get('higher_geography_identifier[eq]')).toBe('59');
 
     source.dispatchEvent(new CustomEvent('taxon-identified', {
       detail: { speciesId: 'TAXON-2' }
     }));
     await vi.waitFor(() => expect(requestedUrls).toHaveLength(3));
+    expect(element.querySelector('[data-tanvis-phenology-loading]')).not.toBeNull();
     expect(requestedUrls[2].searchParams.get('taxon_identifier[eq]')).toBe('TAXON-2');
     expect(requestedUrls[2].searchParams.get('higher_geography_identifier[eq]')).toBe('59');
+    pendingResponses[2]({ ok: true, json: async () => ({ data: [] }) });
     await vi.waitFor(() => expect(chartInstance.setChartOpts).toHaveBeenCalledTimes(2));
+    expect(element.querySelector('[data-tanvis-phenology-loading]')).toBeNull();
   });
 });

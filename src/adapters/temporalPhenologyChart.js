@@ -6,6 +6,7 @@ import { resolveApiBase } from '../config/apiBase.js';
 import { getLatestControlEvent, subscribeToControl } from '../controls/controlBus.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
 import { ensureSharedStyles } from '../styles/sharedStyles.js';
+import { formatRegionLabel } from '../utils/region.js';
 
 const OCCURRENCES_RESOURCE = 'occurrences';
 const DEFAULT_PAGE_LIMIT = 10000;
@@ -45,14 +46,25 @@ export function createTemporalPhenologyChartAdapter() {
 
         const loadId = (element.__tanvisTemporalPhenologyLoadId || 0) + 1;
         element.__tanvisTemporalPhenologyLoadId = loadId;
-        status.showInfo('Loading...');
+        const hasChart = element.__tanvisTemporalPhenologyChartContainer?.parentNode === element;
+        if (hasChart) {
+          showTemporalPhenologyLoadingIndicator(element, loadId);
+        } else {
+          status.showInfo('Loading...');
+        }
 
         loadTemporalPhenologyChart(element, currentConfig, status, loadId)
+          .then(() => {
+            if (element.__tanvisTemporalPhenologyLoadId === loadId) {
+              hideTemporalPhenologyLoadingIndicator(element, loadId);
+            }
+          })
           .catch((error) => {
             if (element.__tanvisTemporalPhenologyLoadId !== loadId) {
               return;
             }
 
+            hideTemporalPhenologyLoadingIndicator(element, loadId);
             status.showError(normalizeErrorMessage(error, 'Failed to render temporal phenology chart'));
           });
       };
@@ -102,6 +114,69 @@ export function createTemporalPhenologyChartAdapter() {
       refresh(renderConfig);
     }
   };
+}
+
+function showTemporalPhenologyLoadingIndicator(element, loadId) {
+  ensureSharedStyles();
+  element.classList.add('tanvis-map-data-container');
+
+  let indicator = element.querySelector('[data-tanvis-phenology-loading]');
+  if (!indicator) {
+    indicator = document.createElement('div');
+    indicator.className = 'tanvis-map-loading';
+    indicator.dataset.tanvisPhenologyLoading = '';
+    indicator.setAttribute('role', 'status');
+    indicator.setAttribute('aria-live', 'polite');
+
+    const content = document.createElement('div');
+    content.className = 'tanvis-map-loading-indicator';
+
+    const spinner = document.createElement('span');
+    spinner.className = 'tanvis-map-loading-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('span');
+    label.textContent = 'Loading occurrence data...';
+
+    content.append(spinner, label);
+    indicator.appendChild(content);
+    element.appendChild(indicator);
+  }
+
+  indicator.dataset.loadId = String(loadId);
+  const chartContainer = element.querySelector('[data-tanvis-temporal-phenology-chart="chart"]');
+  const chartSurface = chartContainer?.querySelector('svg') || chartContainer || element;
+
+  if (indicator.__tanvisPositionIndicator) {
+    window.removeEventListener('resize', indicator.__tanvisPositionIndicator);
+  }
+
+  const positionIndicator = () => {
+    if (!chartSurface.isConnected || !element.isConnected) {
+      return;
+    }
+
+    const surfaceBounds = chartSurface.getBoundingClientRect();
+    const containerBounds = element.getBoundingClientRect();
+    indicator.style.left = `${surfaceBounds.left - containerBounds.left}px`;
+    indicator.style.top = `${surfaceBounds.top - containerBounds.top}px`;
+    indicator.style.width = `${surfaceBounds.width}px`;
+    indicator.style.height = `${surfaceBounds.height}px`;
+  };
+
+  indicator.__tanvisPositionIndicator = positionIndicator;
+  positionIndicator();
+  window.addEventListener('resize', positionIndicator);
+}
+
+function hideTemporalPhenologyLoadingIndicator(element, loadId) {
+  const indicator = element.querySelector('[data-tanvis-phenology-loading]');
+  if (indicator?.dataset.loadId === String(loadId)) {
+    if (indicator.__tanvisPositionIndicator) {
+      window.removeEventListener('resize', indicator.__tanvisPositionIndicator);
+    }
+    indicator.remove();
+  }
 }
 
 async function loadTemporalPhenologyChart(element, config, status, loadId) {
@@ -270,7 +345,11 @@ function createTemporalPhenologyChartOptions(config, chartContainer, data) {
     selector: `#${chartContainer.id}`,
     data,
     taxa: [''],
-    metrics: [{ prop: 'count', label: 'Records', colour: RECORDS_COLOUR }],
+    metrics: [{
+      prop: 'count',
+      label: `Records (${formatRegionLabel(config.region)})`,
+      colour: config.recordsColour || RECORDS_COLOUR
+    }],
     periodType: 'week',
     // minPeriodTrans: 1,
     // maxPeriodTrans: WEEKS_PER_YEAR,
@@ -279,12 +358,10 @@ function createTemporalPhenologyChartOptions(config, chartContainer, data) {
     chartStyle: config.chartType || 'line',
     showLegend: true,
     interactivity: 'none',
-    axisLeftLabel: 'Number of records per week',
     axisLabelFontSize: 12,
-    showLegend: false,
     minY: 0,
     perRow: 1,
-    margin: { left: 48, right: 0, top: 20, bottom: 15 },
+    margin: { left: 40, right: 0, top: 20, bottom: 15 },
     ...(config.expand !== undefined ? { expand: config.expand } : {}),
     ...(config.width !== undefined ? { width: config.width } : {}),
     ...(config.height !== undefined ? { height: config.height } : {})

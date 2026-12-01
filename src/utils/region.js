@@ -76,7 +76,7 @@ export function formatRegionLabel(value) {
 
   if (typeof normalized === 'string') {
     if (API_REGION_CODES.has(normalized)) {
-      return normalized;
+      return normalized === 'MB' ? 'MBB' : normalized;
     }
 
     const candidate = normalized.trim();

@@ -87,7 +87,7 @@
 
     if (typeof normalized === 'string') {
       if (API_REGION_CODES.has(normalized)) {
-        return normalized;
+        return normalized === 'MB' ? 'MBB' : normalized;
       }
 
       const candidate = normalized.trim();
@@ -929,7 +929,7 @@
     'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
     'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
     'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
-    'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'region', 'control', 'expand', 'width', 'height'],
+    'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'recordsColour','region', 'control', 'expand', 'width', 'height'],
     'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
     'increasing-species-table': ['topN', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
     'species-absent-table': ['year', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
@@ -2163,7 +2163,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisExpandCleanup;
   }
 
-  function getEffectiveRegion$8(config) {
+  function getEffectiveRegion$9(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -2346,7 +2346,7 @@ div[data-tanvis-controls="species-selector"] {
       assignElementId(element, idPrefix);
       ensureMapTetradInfo$1(element);
 
-      const effectiveRegion = getEffectiveRegion$8(config);
+      const effectiveRegion = getEffectiveRegion$9(config);
       const renderConfig = effectiveRegion === config.region
         ? config
         : {
@@ -2518,7 +2518,7 @@ div[data-tanvis-controls="species-selector"] {
       assignElementId(element, idPrefix);
       ensureMapTetradInfo(element);
 
-      const effectiveRegion = getEffectiveRegion$8(config);
+      const effectiveRegion = getEffectiveRegion$9(config);
       const renderConfig = effectiveRegion === config.region
         ? config
         : {
@@ -3820,7 +3820,7 @@ div[data-tanvis-controls="species-selector"] {
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$7(config);
+        const effectiveRegion = getEffectiveRegion$8(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -3848,7 +3848,7 @@ div[data-tanvis-controls="species-selector"] {
             }
 
             if (event.type === 'region-change' || event.type === 'taxon-group-change') {
-              const nextRegion = getEffectiveRegion$7(renderConfig);
+              const nextRegion = getEffectiveRegion$8(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup$3(renderConfig);
 
               if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
@@ -4249,7 +4249,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function getEffectiveRegion$7(config) {
+  function getEffectiveRegion$8(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -4371,7 +4371,7 @@ div[data-tanvis-controls="species-selector"] {
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$6(config);
+        const effectiveRegion = getEffectiveRegion$7(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -4398,7 +4398,7 @@ div[data-tanvis-controls="species-selector"] {
             }
 
             if (event.type === 'region-change' || event.type === 'taxon-group-change') {
-              const nextRegion = getEffectiveRegion$6(renderConfig);
+              const nextRegion = getEffectiveRegion$7(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup$2(renderConfig);
 
               if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
@@ -4801,7 +4801,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function getEffectiveRegion$6(config) {
+  function getEffectiveRegion$7(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -4897,7 +4897,7 @@ div[data-tanvis-controls="species-selector"] {
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$5(config);
+        const effectiveRegion = getEffectiveRegion$6(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -4924,7 +4924,7 @@ div[data-tanvis-controls="species-selector"] {
             }
 
             if (event.type === 'region-change' || event.type === 'taxon-group-change') {
-              const nextRegion = getEffectiveRegion$5(renderConfig);
+              const nextRegion = getEffectiveRegion$6(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup$1(renderConfig);
 
               if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
@@ -5322,7 +5322,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function getEffectiveRegion$5(config) {
+  function getEffectiveRegion$6(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -5528,7 +5528,7 @@ div[data-tanvis-controls="species-selector"] {
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$4(config);
+        const effectiveRegion = getEffectiveRegion$5(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -5557,7 +5557,7 @@ div[data-tanvis-controls="species-selector"] {
               return;
             }
 
-            const nextRegion = getEffectiveRegion$4(renderConfig);
+            const nextRegion = getEffectiveRegion$5(renderConfig);
             if (normalizeRegionDatasetValue$1(nextRegion) === element.dataset.visRegion) {
               return;
             }
@@ -5978,7 +5978,7 @@ div[data-tanvis-controls="species-selector"] {
     };
   }
 
-  function getEffectiveRegion$4(config) {
+  function getEffectiveRegion$5(config) {
     if (!config.control || typeof document === 'undefined') {
       return normalizeRegionContractValue(config.region);
     }
@@ -7111,7 +7111,7 @@ div[data-tanvis-controls="species-selector"] {
     return {
       name: 'species-map',
       render(element, config) {
-        const effectiveRegion = getEffectiveRegion$3(config);
+        const effectiveRegion = getEffectiveRegion$4(config);
         const normalizedRegion = normalizeRegionContractValue(effectiveRegion);
         const renderConfig = {
           ...config,
@@ -7182,7 +7182,7 @@ div[data-tanvis-controls="species-selector"] {
                 return;
               }
 
-              const nextRegion = getEffectiveRegion$3(renderConfig);
+              const nextRegion = getEffectiveRegion$4(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup(renderConfig);
               const currentRegion = normalizeRegionContractValue(element.dataset.visRegion);
               const currentTaxonGroup = element.dataset.visTaxonGroup || '';
@@ -7687,7 +7687,7 @@ div[data-tanvis-controls="species-selector"] {
     return map;
   }
 
-  function getEffectiveRegion$3(config) {
+  function getEffectiveRegion$4(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -7839,7 +7839,7 @@ div[data-tanvis-controls="species-selector"] {
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$2(config);
+        const effectiveRegion = getEffectiveRegion$3(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -7859,7 +7859,7 @@ div[data-tanvis-controls="species-selector"] {
               return;
             }
 
-            const nextRegion = getEffectiveRegion$2(renderConfig);
+            const nextRegion = getEffectiveRegion$3(renderConfig);
 
             if (nextRegion === element.dataset.visRegion) {
               return;
@@ -8178,7 +8178,7 @@ div[data-tanvis-controls="species-selector"] {
     return getRegionApiIdentifier(region);
   }
 
-  function getEffectiveRegion$2(config) {
+  function getEffectiveRegion$3(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -8304,7 +8304,10 @@ div[data-tanvis-controls="species-selector"] {
       render(element, config) {
         clearTaxonIdSourceSubscription$6(element);
         clearControlSubscriptions(element);
-        const renderConfig = { ...config };
+        const renderConfig = {
+          ...config,
+          region: getEffectiveRegion$2(config)
+        };
 
         // Remember the currently selected region across taxon changes and
         // stats-type toggles, since renderConfig itself is captured once
@@ -8317,10 +8320,12 @@ div[data-tanvis-controls="species-selector"] {
               return;
             }
 
+            const currentRegion = normalizeRegionContractValue(
+              element.__tanvisTemporalYearActiveRegion ?? renderConfig.region
+            );
             const nextRegion = event.region === undefined || event.region === null
-              ? renderConfig.region
-              : event.region;
-            const currentRegion = normalizeRegionContractValue(element.__tanvisTemporalYearActiveRegion ?? renderConfig.region);
+              ? currentRegion
+              : normalizeRegionContractValue(event.region);
 
             if (nextRegion === currentRegion) {
               return;
@@ -8381,6 +8386,25 @@ div[data-tanvis-controls="species-selector"] {
           });
       }
     };
+  }
+
+  function getEffectiveRegion$2(config) {
+    const configuredRegion = normalizeRegionContractValue(config.region);
+    if (!config.control || typeof document === 'undefined') {
+      return configuredRegion;
+    }
+
+    const controlElement = document.getElementById(config.control);
+    if (controlElement && Object.prototype.hasOwnProperty.call(controlElement.dataset, 'visRegion')) {
+      return normalizeRegionContractValue(controlElement.dataset.visRegion);
+    }
+
+    const latestEvent = getLatestControlEvent(config.control);
+    if (latestEvent?.type === 'region-change' && latestEvent.region !== undefined && latestEvent.region !== null) {
+      return normalizeRegionContractValue(latestEvent.region);
+    }
+
+    return configuredRegion;
   }
 
   function subscribeToTaxonIdSource$6(taxonIdSourceId, onSpeciesSelected) {
@@ -8863,14 +8887,25 @@ div[data-tanvis-controls="species-selector"] {
 
           const loadId = (element.__tanvisTemporalPhenologyLoadId || 0) + 1;
           element.__tanvisTemporalPhenologyLoadId = loadId;
-          status.showInfo('Loading...');
+          const hasChart = element.__tanvisTemporalPhenologyChartContainer?.parentNode === element;
+          if (hasChart) {
+            showTemporalPhenologyLoadingIndicator(element, loadId);
+          } else {
+            status.showInfo('Loading...');
+          }
 
           loadTemporalPhenologyChart(element, currentConfig, status, loadId)
+            .then(() => {
+              if (element.__tanvisTemporalPhenologyLoadId === loadId) {
+                hideTemporalPhenologyLoadingIndicator(element, loadId);
+              }
+            })
             .catch((error) => {
               if (element.__tanvisTemporalPhenologyLoadId !== loadId) {
                 return;
               }
 
+              hideTemporalPhenologyLoadingIndicator(element, loadId);
               status.showError(normalizeErrorMessage(error, 'Failed to render temporal phenology chart'));
             });
         };
@@ -8920,6 +8955,69 @@ div[data-tanvis-controls="species-selector"] {
         refresh(renderConfig);
       }
     };
+  }
+
+  function showTemporalPhenologyLoadingIndicator(element, loadId) {
+    ensureSharedStyles();
+    element.classList.add('tanvis-map-data-container');
+
+    let indicator = element.querySelector('[data-tanvis-phenology-loading]');
+    if (!indicator) {
+      indicator = document.createElement('div');
+      indicator.className = 'tanvis-map-loading';
+      indicator.dataset.tanvisPhenologyLoading = '';
+      indicator.setAttribute('role', 'status');
+      indicator.setAttribute('aria-live', 'polite');
+
+      const content = document.createElement('div');
+      content.className = 'tanvis-map-loading-indicator';
+
+      const spinner = document.createElement('span');
+      spinner.className = 'tanvis-map-loading-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+
+      const label = document.createElement('span');
+      label.textContent = 'Loading occurrence data...';
+
+      content.append(spinner, label);
+      indicator.appendChild(content);
+      element.appendChild(indicator);
+    }
+
+    indicator.dataset.loadId = String(loadId);
+    const chartContainer = element.querySelector('[data-tanvis-temporal-phenology-chart="chart"]');
+    const chartSurface = chartContainer?.querySelector('svg') || chartContainer || element;
+
+    if (indicator.__tanvisPositionIndicator) {
+      window.removeEventListener('resize', indicator.__tanvisPositionIndicator);
+    }
+
+    const positionIndicator = () => {
+      if (!chartSurface.isConnected || !element.isConnected) {
+        return;
+      }
+
+      const surfaceBounds = chartSurface.getBoundingClientRect();
+      const containerBounds = element.getBoundingClientRect();
+      indicator.style.left = `${surfaceBounds.left - containerBounds.left}px`;
+      indicator.style.top = `${surfaceBounds.top - containerBounds.top}px`;
+      indicator.style.width = `${surfaceBounds.width}px`;
+      indicator.style.height = `${surfaceBounds.height}px`;
+    };
+
+    indicator.__tanvisPositionIndicator = positionIndicator;
+    positionIndicator();
+    window.addEventListener('resize', positionIndicator);
+  }
+
+  function hideTemporalPhenologyLoadingIndicator(element, loadId) {
+    const indicator = element.querySelector('[data-tanvis-phenology-loading]');
+    if (indicator?.dataset.loadId === String(loadId)) {
+      if (indicator.__tanvisPositionIndicator) {
+        window.removeEventListener('resize', indicator.__tanvisPositionIndicator);
+      }
+      indicator.remove();
+    }
   }
 
   async function loadTemporalPhenologyChart(element, config, status, loadId) {
@@ -9088,7 +9186,11 @@ div[data-tanvis-controls="species-selector"] {
       selector: `#${chartContainer.id}`,
       data,
       taxa: [''],
-      metrics: [{ prop: 'count', label: 'Records', colour: RECORDS_COLOUR }],
+      metrics: [{
+        prop: 'count',
+        label: `Records (${formatRegionLabel(config.region)})`,
+        colour: config.recordsColour || RECORDS_COLOUR
+      }],
       periodType: 'week',
       // minPeriodTrans: 1,
       // maxPeriodTrans: WEEKS_PER_YEAR,
@@ -9097,12 +9199,10 @@ div[data-tanvis-controls="species-selector"] {
       chartStyle: config.chartType || 'line',
       showLegend: true,
       interactivity: 'none',
-      axisLeftLabel: 'Number of records per week',
       axisLabelFontSize: 12,
-      showLegend: false,
       minY: 0,
       perRow: 1,
-      margin: { left: 48, right: 0, top: 20, bottom: 15 },
+      margin: { left: 40, right: 0, top: 20, bottom: 15 },
       ...(config.expand !== undefined ? { expand: config.expand } : {}),
       ...(config.width !== undefined ? { width: config.width } : {}),
       ...(config.height !== undefined ? { height: config.height } : {})
