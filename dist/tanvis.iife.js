@@ -328,12 +328,11 @@
     // Split multiple links if they are separated by '^^^'
     const linkEntries = value.split('^^^').map((entry) => entry.trim()).filter(Boolean);
 
-    // Ensure that each link entry has the format 'Link^^<title>^^<url>', where 
-    // <url> can include query parameters with placeholders like '<tvk>'.
+    // Each link entry has the format '<title>^^<text>^^<url>[^^<target>]'.
     let allValid = true;
     for (const entry of linkEntries) {
       const parts = entry.split('^^');
-      if (parts.length !== 3) {
+      if (parts.length < 3 || parts.length > 4) {
         allValid = false;
         break;
       }
@@ -884,13 +883,15 @@
       key: 'link',
       datasetName: 'visLink',
       parseAndValidate: parseAndValidateLink,
-      exampleValue: 'Link^^Sp. account^^/examples/species-account.html?taxon-id=<tvk>',
+      exampleValue: 'NBN^^Link to NBN^^https://species.nbnatlas.org/species/<tvk>^^_blank',
       info: `Specifies links to add to tables. The format of each link is as follows:
-      <column-title>^^<link-text>^^<link-url>. The value of <column-title> will be
+      <column-title>^^<link-text>^^<link-url>[^^<target>]. The value of <column-title> will be
       used as the title of the link column in the table. The value of <link-text> will be
       displayed as the clickable text for the link, and the value of <link-url> will be
-      used as the URL for the link. The value of <link-url> must include the string '<tvk>'
-      which will be replaced with the actual taxon identifier when the link is rendered.
+      used as the URL for the link. The optional <target> is set as the link's target
+      attribute (for example, '_blank'). In the URL, '<tvk>' is replaced with the value
+      of taxon__scientific_name_identifier, and '<tid>' is replaced with taxon_identifier.
+      Either or both tokens may be used.
       If you want to specify multiple links, separate them with '^^^' (three carets).`
     }),
     tableResponsive: createRule({
@@ -3748,19 +3749,30 @@ div[data-tanvis-controls="species-selector"] {
   const SAFE_PROTOCOLS = new Set(['http:', 'https:']);
 
   function createLinkColumn(entry) {
-    const [title, text, urlTemplate] = entry.split('^^');
+    const [title, text, urlTemplate, target] = entry.split('^^');
 
     return {
       title,
       field: 'speciesId',
       headerSort: false,
       formatter: (cell) => {
-        const speciesId = cell.getValue();
-        if (!speciesId) {
-          return '';
+        const rowData = cell.getRow().getData();
+        const tokens = [
+          ['<tvk>', rowData.taxonScientificNameIdentifier],
+          ['<tid>', rowData.speciesId]
+        ];
+        let href = urlTemplate;
+
+        for (const [token, identifier] of tokens) {
+          if (!href.includes(token)) {
+            continue;
+          }
+          if (identifier === undefined || identifier === null || identifier === '') {
+            return '';
+          }
+          href = href.replaceAll(token, encodeURIComponent(String(identifier)));
         }
 
-        const href = urlTemplate.replaceAll('<tvk>', encodeURIComponent(speciesId));
         let parsed;
         try {
           parsed = new URL(href, window.location.href);
@@ -3774,6 +3786,9 @@ div[data-tanvis-controls="species-selector"] {
         const anchor = document.createElement('a');
         anchor.href = href;
         anchor.textContent = text;
+        if (target !== undefined) {
+          anchor.target = target;
+        }
         anchor.rel = 'noopener';
         // Stop the click from also triggering the row's taxon-identified selection.
         anchor.addEventListener('click', (event) => event.stopPropagation());
@@ -4098,6 +4113,7 @@ div[data-tanvis-controls="species-selector"] {
       records: rows.map((row) => {
         return {
           speciesId: row.taxon_identifier,
+          taxonScientificNameIdentifier: row.taxon__scientific_name_identifier,
           scientificName: `<i>${row.taxon__scientific_name}</i>`,
           commonName: row.taxon__vernacular_name || '',
           firstRecordDate: row.first_record_date,
@@ -4659,6 +4675,7 @@ div[data-tanvis-controls="species-selector"] {
       records: rankedRows.map((row) => {
         return {
           speciesId: row.taxon_identifier,
+          taxonScientificNameIdentifier: row.taxon__scientific_name_identifier,
           vcNumber: row.geographic_region_identifier,
           rarityCategory: row.taxon__rarity_category || '',
           firstRecordDate: row.first_record_date,
@@ -5163,6 +5180,7 @@ div[data-tanvis-controls="species-selector"] {
       records: taxonStatsRows.map((row) => {
         return {
           speciesId: row.taxon_identifier,
+          taxonScientificNameIdentifier: row.taxon__scientific_name_identifier,
           scientificName: `<i>${row.taxon__scientific_name || ''}</i>`,
           commonName: formatVernacularName(row),
           lastRecordDate: row.last_record_date,

@@ -223,12 +223,11 @@ function parseAndValidateLink(value, dataset, config, element, rule) {
   // Split multiple links if they are separated by '^^^'
   const linkEntries = value.split('^^^').map((entry) => entry.trim()).filter(Boolean);
 
-  // Ensure that each link entry has the format 'Link^^<title>^^<url>', where 
-  // <url> can include query parameters with placeholders like '<tvk>'.
+  // Each link entry has the format '<title>^^<text>^^<url>[^^<target>]'.
   let allValid = true;
   for (const entry of linkEntries) {
     const parts = entry.split('^^');
-    if (parts.length !== 3) {
+    if (parts.length < 3 || parts.length > 4) {
       allValid = false;
       break;
     }
@@ -780,13 +779,15 @@ const RULES = {
     key: 'link',
     datasetName: 'visLink',
     parseAndValidate: parseAndValidateLink,
-    exampleValue: 'Link^^Sp. account^^/examples/species-account.html?taxon-id=<tvk>',
+    exampleValue: 'NBN^^Link to NBN^^https://species.nbnatlas.org/species/<tvk>^^_blank',
     info: `Specifies links to add to tables. The format of each link is as follows:
-      <column-title>^^<link-text>^^<link-url>. The value of <column-title> will be
+      <column-title>^^<link-text>^^<link-url>[^^<target>]. The value of <column-title> will be
       used as the title of the link column in the table. The value of <link-text> will be
       displayed as the clickable text for the link, and the value of <link-url> will be
-      used as the URL for the link. The value of <link-url> must include the string '<tvk>'
-      which will be replaced with the actual taxon identifier when the link is rendered.
+      used as the URL for the link. The optional <target> is set as the link's target
+      attribute (for example, '_blank'). In the URL, '<tvk>' is replaced with the value
+      of taxon__scientific_name_identifier, and '<tid>' is replaced with taxon_identifier.
+      Either or both tokens may be used.
       If you want to specify multiple links, separate them with '^^^' (three carets).`
   }),
   tableResponsive: createRule({

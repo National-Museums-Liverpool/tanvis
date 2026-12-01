@@ -1,19 +1,30 @@
 const SAFE_PROTOCOLS = new Set(['http:', 'https:']);
 
 function createLinkColumn(entry) {
-  const [title, text, urlTemplate] = entry.split('^^');
+  const [title, text, urlTemplate, target] = entry.split('^^');
 
   return {
     title,
     field: 'speciesId',
     headerSort: false,
     formatter: (cell) => {
-      const speciesId = cell.getValue();
-      if (!speciesId) {
-        return '';
+      const rowData = cell.getRow().getData();
+      const tokens = [
+        ['<tvk>', rowData.taxonScientificNameIdentifier],
+        ['<tid>', rowData.speciesId]
+      ];
+      let href = urlTemplate;
+
+      for (const [token, identifier] of tokens) {
+        if (!href.includes(token)) {
+          continue;
+        }
+        if (identifier === undefined || identifier === null || identifier === '') {
+          return '';
+        }
+        href = href.replaceAll(token, encodeURIComponent(String(identifier)));
       }
 
-      const href = urlTemplate.replaceAll('<tvk>', encodeURIComponent(speciesId));
       let parsed;
       try {
         parsed = new URL(href, window.location.href);
@@ -27,6 +38,9 @@ function createLinkColumn(entry) {
       const anchor = document.createElement('a');
       anchor.href = href;
       anchor.textContent = text;
+      if (target !== undefined) {
+        anchor.target = target;
+      }
       anchor.rel = 'noopener';
       // Stop the click from also triggering the row's taxon-identified selection.
       anchor.addEventListener('click', (event) => event.stopPropagation());

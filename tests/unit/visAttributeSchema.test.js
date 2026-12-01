@@ -54,6 +54,21 @@ describe('getVisAttributeSchema', () => {
     expect(temporalSchema.rules.find((rule) => rule.key === 'boundaries')).toBeUndefined();
   });
 
+  it('accepts an optional target in data-vis-link entries', () => {
+    const schema = getVisAttributeSchema('new-species-table');
+    const linkRule = schema.rules.find((rule) => rule.key === 'link');
+    const element = document.createElement('div');
+
+    expect(linkRule.parseAndValidate(
+      'NBN^^Link to NBN^^https://example.test/<tvk>^^_blank',
+      {}, {}, element, linkRule
+    ).error).toBeUndefined();
+    expect(linkRule.parseAndValidate(
+      'NBN^^Link to NBN^^https://example.test/<tvk>^^_blank^^extra',
+      {}, {}, element, linkRule
+    ).error).toBe(true);
+  });
+
   it('exposes taxonId, taxonIdSource, imageVariant, expand, width and height for species-image', () => {
     const schema = getVisAttributeSchema('species-image');
 

@@ -298,6 +298,7 @@ async function buildSpeciesAbsentTableRecordsPage({ apiBase, year, higherGeograp
     records: taxonStatsRows.map((row) => {
       return {
         speciesId: row.taxon_identifier,
+        taxonScientificNameIdentifier: row.taxon__scientific_name_identifier,
         scientificName: `<i>${row.taxon__scientific_name || ''}</i>`,
         commonName: formatVernacularName(row),
         lastRecordDate: row.last_record_date,

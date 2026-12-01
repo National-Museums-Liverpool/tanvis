@@ -215,7 +215,7 @@ The three species tables use Tabulator with remote pagination (include Tabulator
 
 Shared attributes: `data-vis-region`, `data-vis-groupid`, `data-vis-language`, `data-vis-control`, `data-vis-page-size` (default `15`), `data-vis-sort` (`default`, `records`, `tetrads` or `group`) and `data-vis-link`.
 
-`data-vis-link` adds link columns using `<column-title>^^<link-text>^^<link-url>`; the URL must contain `<tvk>`, which is replaced by the taxon id. Separate multiple links with `^^^`.
+`data-vis-link` adds link columns using `<column-title>^^<link-text>^^<link-url>[^^<target>]`. The optional fourth part sets the link's `target` attribute (for example, `_blank`). In the URL, `<tvk>` is replaced by `taxon__scientific_name_identifier` and `<tid>` by `taxon_identifier`; either or both tokens may be used. Separate multiple links with `^^^`.
 
 #### New Species Table (`new-species-table`)
 

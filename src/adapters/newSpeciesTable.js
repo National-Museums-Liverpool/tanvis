@@ -317,6 +317,7 @@ async function buildNewSpeciesRecordsPage({ apiBase, startDate, endDate, higherG
     records: rows.map((row) => {
       return {
         speciesId: row.taxon_identifier,
+        taxonScientificNameIdentifier: row.taxon__scientific_name_identifier,
         scientificName: `<i>${row.taxon__scientific_name}</i>`,
         commonName: row.taxon__vernacular_name || '',
         firstRecordDate: row.first_record_date,

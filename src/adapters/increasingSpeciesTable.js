@@ -320,6 +320,7 @@ async function buildIncreasingSpeciesRecordsPage({ apiBase, topN, higherGeograph
     records: rankedRows.map((row) => {
       return {
         speciesId: row.taxon_identifier,
+        taxonScientificNameIdentifier: row.taxon__scientific_name_identifier,
         vcNumber: row.geographic_region_identifier,
         rarityCategory: row.taxon__rarity_category || '',
         firstRecordDate: row.first_record_date,
