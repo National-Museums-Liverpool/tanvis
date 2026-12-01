@@ -15,8 +15,11 @@ describe('species info block', () => {
         data: [{
           occurrences_count: 123,
           grid_square_count: 45,
+          occupied_square_percentage: 42.36,
           taxon__gb_red_list: 'Near Threatened',
+          taxon__gb_status: 'NR; NS; XX',
           frequency_trend_state: 'Increasing',
+          first_record_date: '1999-04-12',
           last_record_date: '2025-06-01',
           geographic_region__higher_geography: null
         }]
@@ -39,14 +42,19 @@ describe('species info block', () => {
     expect(url.searchParams.get('include')).toBe('taxon');
     expect(url.searchParams.get('limit')).toBe('10000');
     const rows = element.querySelectorAll('tr');
-    expect(rows).toHaveLength(7);
-    expect(rows[0].children[0]?.textContent).toBe('Status:');
-    expect(rows[1].children[0]?.textContent).toBe('Regional frequency:');
-    expect(rows[2].children[0]?.textContent).toBe('Occurrences:');
-    expect(rows[3].children[0]?.textContent).toBe('Tetrads:');
-    expect(rows[4].children[0]?.textContent).toBe('Frequency trend:');
-    expect(rows[5].children[0]?.textContent).toBe('Last record:');
-    expect(rows[6].children[0]?.textContent).toBe('Recs per year:');
+    expect(rows).toHaveLength(10);
+    expect(rows[0].children[0]?.textContent).toBe('GB threat status:');
+    expect(rows[1].children[0]?.textContent).toBe('GB rarity status:');
+    expect(rows[2].children[0]?.textContent).toBe('Regional frequency:');
+    expect(rows[3].children[0]?.textContent).toBe('Occurrences:');
+    expect(rows[4].children[0]?.textContent).toBe('Tetrads:');
+    expect(rows[5].children[0]?.textContent).toBe('Occupied square\npercentage:');
+    expect(rows[5].children[0]?.style.whiteSpace).toBe('pre-line');
+    expect(rows[6].children[0]?.textContent).toBe('Frequency trend:');
+    expect(rows[7].children[0]?.textContent).toBe('First record:');
+    expect(rows[8].children[0]?.textContent).toBe('Last record:');
+    expect(rows[9].children[0]?.textContent).toBe('Recs per year\n(10 year average):');
+    expect(rows[9].children[0]?.style.whiteSpace).toBe('pre-line');
     expect(rows[0].children[0]?.style.textAlign).toBe('right');
     expect(rows[1].children[0]?.style.textAlign).toBe('right');
     expect(rows[2].children[0]?.style.textAlign).toBe('right');
@@ -54,16 +62,23 @@ describe('species info block', () => {
     expect(rows[4].children[0]?.style.textAlign).toBe('right');
     expect(rows[5].children[0]?.style.textAlign).toBe('right');
     expect(rows[6].children[0]?.style.textAlign).toBe('right');
+    expect(rows[7].children[0]?.style.textAlign).toBe('right');
+    expect(rows[8].children[0]?.style.textAlign).toBe('right');
+    expect(rows[9].children[0]?.style.textAlign).toBe('right');
     expect(rows[0].children[1]?.textContent).toBe('Near Threatened');
     expect(rows[0].children[1]?.querySelector('em')?.textContent).toBe('Near Threatened');
     expect(rows[0].children[1]?.querySelector('strong em')?.textContent).toBe('Near Threatened');
-    expect(rows[1].children[1]?.textContent).toBe('None specified');
-    expect(rows[1].children[1]?.querySelector('strong em')?.textContent).toBe('None specified');
-    expect(rows[2].children[1]?.textContent).toBe('123 (vc58)');
-    expect(rows[3].children[1]?.textContent).toBe('45 (vc58)');
-    expect(rows[4].children[1]?.textContent).toBe('Increasing (vc58)');
-    expect(rows[5].children[1]?.textContent).toBe('2025-06-01 (vc58)');
-    expect(rows[6].children[1]?.textContent).toBe('12 (vc58)');
+    expect(rows[1].children[1]?.textContent).toBe('Nationally Rare; Nationally Scarce; XX');
+    expect(rows[1].children[1]?.querySelector('strong em')?.textContent).toBe('Nationally Rare; Nationally Scarce; XX');
+    expect(rows[2].children[1]?.textContent).toBe('None specified');
+    expect(rows[2].children[1]?.querySelector('strong em')?.textContent).toBe('None specified');
+    expect(rows[3].children[1]?.textContent).toBe('123 (vc58)');
+    expect(rows[4].children[1]?.textContent).toBe('45 (vc58)');
+    expect(rows[5].children[1]?.textContent).toBe('42.4% (vc58)');
+    expect(rows[6].children[1]?.textContent).toBe('Increasing (vc58)');
+    expect(rows[7].children[1]?.textContent).toBe('1999-04-12 (vc58)');
+    expect(rows[8].children[1]?.textContent).toBe('2025-06-01 (vc58)');
+    expect(rows[9].children[1]?.textContent).toBe('12 (vc58)');
   });
 
   it('does not use higher_geography_identifier filter when region is empty (all VCs)', async () => {
@@ -93,11 +108,15 @@ describe('species info block', () => {
 
     const rows = element.querySelectorAll('tr');
     expect(rows[0].children[1]?.textContent).toBe('Least Concern');
-    expect(rows[2].children[1]?.textContent).toBe('18 (all VCs), 5 (vc58), 6 (vc59), 7 (vc60)');
-    expect(rows[3].children[1]?.textContent).toBe('9 (all VCs), 2 (vc58), 3 (vc59), 4 (vc60)');
-    expect(rows[4].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
-    expect(rows[5].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
-    expect(rows[6].children[1]?.textContent).toBe('2 (all VCs), 1 (vc58), 1 (vc59), 1 (vc60)');
+    expect(rows[1].children[1]?.textContent).toBe('None specified');
+    expect(rows[2].children[1]?.textContent).toBe('None specified');
+    expect(rows[3].children[1]?.textContent).toBe('18 (all VCs), 5 (vc58), 6 (vc59), 7 (vc60)');
+    expect(rows[4].children[1]?.textContent).toBe('9 (all VCs), 2 (vc58), 3 (vc59), 4 (vc60)');
+    expect(rows[5].children[1]?.textContent).toBe('0.0% (all VCs), 0.0% (vc58), 0.0% (vc59), 0.0% (vc60)');
+    expect(rows[6].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
+    expect(rows[7].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
+    expect(rows[8].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
+    expect(rows[9].children[1]?.textContent).toBe('2 (all VCs), 1 (vc58), 1 (vc59), 1 (vc60)');
   });
 
   it('uses the selected VC label when a filtered query returns no rows', async () => {
@@ -116,11 +135,13 @@ describe('species info block', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const rows = element.querySelectorAll('tr');
-    expect(rows[2].children[1]?.textContent).toBe('0 (vc59)');
     expect(rows[3].children[1]?.textContent).toBe('0 (vc59)');
-    expect(rows[4].children[1]?.textContent).toBe('None specified (vc59)');
-    expect(rows[5].children[1]?.textContent).toBe('None specified (vc59)');
-    expect(rows[6].children[1]?.textContent).toBe('0 (vc59)');
+    expect(rows[4].children[1]?.textContent).toBe('0 (vc59)');
+    expect(rows[5].children[1]?.textContent).toBe('0.0% (vc59)');
+    expect(rows[6].children[1]?.textContent).toBe('None specified (vc59)');
+    expect(rows[7].children[1]?.textContent).toBe('None specified (vc59)');
+    expect(rows[8].children[1]?.textContent).toBe('None specified (vc59)');
+    expect(rows[9].children[1]?.textContent).toBe('0 (vc59)');
   });
 
   it('updates taxon from taxonIdSource taxon-identified events', async () => {
@@ -157,7 +178,7 @@ describe('species info block', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     const initialRows = element.querySelectorAll('tr');
-    expect(initialRows[2].children[1]?.textContent).toBe('1 (vc58)');
+    expect(initialRows[3].children[1]?.textContent).toBe('1 (vc58)');
 
     source.dispatchEvent(new CustomEvent('taxon-identified', {
       detail: { speciesId: 'NHMSYS0000000200' }
@@ -165,7 +186,7 @@ describe('species info block', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     const updatedRows = element.querySelectorAll('tr');
-    expect(updatedRows[2].children[1]?.textContent).toBe('9 (vc58)');
+    expect(updatedRows[3].children[1]?.textContent).toBe('9 (vc58)');
     expect(element.dataset.visTaxonid).toBe('NHMSYS0000000200');
   });
 

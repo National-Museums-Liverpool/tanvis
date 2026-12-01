@@ -304,7 +304,7 @@ No additional attributes. Shows the taxon's remarks, or "No species remarks avai
 
 #### Species Info Block (`species-info-block`)
 
-Additional attributes: `data-vis-control` and `data-vis-region`. Shows conservation status, number of records, number of grid squares and average records per year (for the last 10 years) for the region.
+Additional attributes: `data-vis-control` and `data-vis-region`. Shows GB threat status, GB rarity status, regional frequency, number of records, number of grid squares, occupied square percentage (to one decimal place), first and last record dates, and average records per year (for the last 10 years) for the region. Recognized GB status codes are expanded to their full names; multiple values are separated by `; `.
 
 ```html
 <div

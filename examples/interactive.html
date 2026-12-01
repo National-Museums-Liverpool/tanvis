@@ -73,18 +73,6 @@
       position: relative;
     }
 
-    .splitter::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 2px;
-      height: 30px;
-      background-color: #94a3b8;
-      border-radius: 1px;
-    }
-
     #source {
       width: 260px;
       height:300px; 
@@ -95,7 +83,14 @@
       resize: both;
     }
 
-    #renderButton {
+    .button-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    #renderButton,
+    #clearButton {
       padding: 8px 16px;
       background-color: lightgrey;
       color: black;
@@ -118,7 +113,10 @@
     <div class="panel left-panel" id="leftPanel">
       <h3>Enter Tanvis div elements</h3>
       <textarea id="source"></textarea>
-      <button id="renderButton" style="margin-top: 10px;" onclick="renderResult()">Render</button>
+      <div class="button-row">
+        <button id="renderButton" type="button" onclick="renderResult()">Render</button>
+        <button id="clearButton" type="button" onclick="clearSource()">Clear</button>
+      </div>
     </div>
 
     <!-- Panel separator -->
@@ -154,13 +152,76 @@
 
     const leftPanel = document.getElementById('leftPanel');
     const sourceTextarea = document.getElementById('source');
+    const sourceStorageKey = 'tanvis-interactive-source-state';
+    let hasWarnedAboutStorage = false;
+
+    function warnStorageError(error, action) {
+      if (hasWarnedAboutStorage) {
+        return;
+      }
+
+      hasWarnedAboutStorage = true;
+      console.warn(`Unable to ${action} the saved editor state.`, error);
+    }
+
+    function restoreSourceState() {
+      try {
+        const savedState = window.localStorage.getItem(sourceStorageKey);
+        if (!savedState) {
+          return;
+        }
+
+        const state = JSON.parse(savedState);
+        if (!state || typeof state !== 'object') {
+          return;
+        }
+
+        if (typeof state.value === 'string') {
+          sourceTextarea.value = state.value;
+        }
+        if (Number.isFinite(state.width) && state.width > 0) {
+          sourceTextarea.style.width = `${state.width}px`;
+        }
+        if (Number.isFinite(state.height) && state.height > 0) {
+          sourceTextarea.style.height = `${state.height}px`;
+        }
+      } catch (error) {
+        warnStorageError(error, 'restore');
+      }
+    }
+
+    function saveSourceState() {
+      const bounds = sourceTextarea.getBoundingClientRect();
+      const state = {
+        value: sourceTextarea.value,
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height)
+      };
+
+      try {
+        window.localStorage.setItem(sourceStorageKey, JSON.stringify(state));
+      } catch (error) {
+        warnStorageError(error, 'save');
+      }
+    }
+
+    restoreSourceState();
+    sourceTextarea.addEventListener('input', saveSourceState);
+
     const leftPanelStyles = window.getComputedStyle(leftPanel);
     const leftPanelPadding = parseFloat(leftPanelStyles.paddingLeft) + parseFloat(leftPanelStyles.paddingRight);
 
     new ResizeObserver(() => {
       const requiredWidth = sourceTextarea.getBoundingClientRect().width + leftPanelPadding;
       leftPanel.style.width = `${requiredWidth}px`;
+      saveSourceState();
     }).observe(sourceTextarea);
+
+    function clearSource() {
+      sourceTextarea.value = '';
+      saveSourceState();
+      sourceTextarea.focus();
+    }
 
     function renderResult() {
       const sourceContent = document.getElementById('source').value;
@@ -204,6 +265,7 @@
       const afterCursor = textarea.value.substring(cursorPos);
       const newContent = `${beforeCursor}<div\n  ${attributes.join('\n  ')}\n></div>${afterCursor}`;
       textarea.value = newContent;
+      saveSourceState();
       // Move the cursor to the end of the inserted content
       textarea.selectionStart = textarea.selectionEnd = cursorPos + newContent.length;  
     });
@@ -213,6 +275,7 @@
       const textarea = document.getElementById('source');
       const cursorPos = textarea.selectionStart;
       textarea.value = textarea.value.substring(0, cursorPos) + event.detail + textarea.value.substring(cursorPos);
+      saveSourceState();
       textarea.selectionStart = textarea.selectionEnd = cursorPos + event.detail.length;
     });
 

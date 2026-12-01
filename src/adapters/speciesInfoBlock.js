@@ -341,23 +341,29 @@ function ensureContentStructure(element) {
   content.dataset.tanvisSpeciesInfoBlock = 'content';
   const body = doc.createElement('tbody');
 
-  const conservationValueCell = appendInfoRow(doc, body, 'Status');
+  const gbThreatStatusValueCell = appendInfoRow(doc, body, 'GB threat status');
+  const gbRarityStatusValueCell = appendInfoRow(doc, body, 'GB rarity status');
   const rarityCategoryValueCell = appendInfoRow(doc, body, 'Regional frequency');
   const occurrencesValueCell = appendInfoRow(doc, body, 'Occurrences');
   const gridSquaresValueCell = appendInfoRow(doc, body, 'Tetrads');
+  const occupiedSquarePercentageValueCell = appendInfoRow(doc, body, 'Occupied square\npercentage');
   const frequencyTrendValueCell = appendInfoRow(doc, body, 'Frequency trend');
+  const firstRecordValueCell = appendInfoRow(doc, body, 'First record');
   const lastRecordValueCell = appendInfoRow(doc, body, 'Last record');
-  const aveRecsValueCell = appendInfoRow(doc, body, 'Recs per year');
+  const aveRecsValueCell = appendInfoRow(doc, body, 'Recs per year\n(10 year average)');
 
   content.appendChild(body);
   element.appendChild(content);
 
   content.__tanvisSpeciesInfoBlockNodes = {
-    conservationValueCell,
+    gbThreatStatusValueCell,
+    gbRarityStatusValueCell,
     rarityCategoryValueCell,
     occurrencesValueCell,
     gridSquaresValueCell,
+    occupiedSquarePercentageValueCell,
     frequencyTrendValueCell,
+    firstRecordValueCell,
     lastRecordValueCell,
     aveRecsValueCell
   };
@@ -374,13 +380,24 @@ function renderSpeciesInfoText(content, statsRows, region, aveRecsRows) {
 
   renderCountCell(content, nodes.occurrencesValueCell, sortedRows, 'occurrences_count', region, toDisplayNumber);
   renderCountCell(content, nodes.gridSquaresValueCell, sortedRows, 'grid_square_count', region, toDisplayNumber);
+  renderCountCell(
+    content,
+    nodes.occupiedSquarePercentageValueCell,
+    sortedRows,
+    'occupied_square_percentage',
+    region,
+    toDisplayPercentage
+  );
   renderCountCell(content, nodes.frequencyTrendValueCell, sortedRows, 'frequency_trend_state', region, toDisplayValue);
+  renderCountCell(content, nodes.firstRecordValueCell, sortedRows, 'first_record_date', region, toDisplayValue);
   renderCountCell(content, nodes.lastRecordValueCell, sortedRows, 'last_record_date', region, toDisplayValue);
   renderCountCell(content, nodes.aveRecsValueCell, aveRecsRows, 'average_records_per_year', region, toDisplayAverage);
-  const conservationStatus = toDisplayStatus(firstRow?.taxon__gb_red_list);
+  const gbThreatStatus = toDisplayStatus(firstRow?.taxon__gb_red_list);
+  const gbRarityStatus = toDisplayGBStatus(firstRow?.taxon__gb_status);
   const rarityCategory = toDisplayRarity(firstRow?.taxon__rarity_category);
 
-  renderItalicCell(nodes.conservationValueCell, content, conservationStatus);
+  renderItalicCell(nodes.gbThreatStatusValueCell, content, gbThreatStatus);
+  renderItalicCell(nodes.gbRarityStatusValueCell, content, gbRarityStatus);
   renderItalicCell(nodes.rarityCategoryValueCell, content, rarityCategory);
 }
 
@@ -390,6 +407,14 @@ function toDisplayAverage(value) {
     return '0';
   }
   return parsed.toFixed(0);
+}
+
+function toDisplayPercentage(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return '0.0%';
+  }
+  return `${parsed.toFixed(1)}%`;
 }
 
 function toDisplayValue(value) {
@@ -406,7 +431,7 @@ function appendInfoRow(doc, body, labelText) {
 
   labelCell.textContent = `${labelText}:`;
   labelCell.style.textAlign = 'right';
-  labelCell.style.whiteSpace = 'nowrap';
+  labelCell.style.whiteSpace = labelText.includes('\n') ? 'pre-line' : 'nowrap';
   labelCell.style.paddingBottom = `${ROW_SPACING_PX}px`;
   labelCell.style.paddingRight = `${LABEL_VALUE_GAP_PX}px`;
   valueCell.style.paddingBottom = `${ROW_SPACING_PX}px`;
@@ -534,7 +559,26 @@ function toDisplayStatus(value) {
   if (value === undefined || value === null || value === '') {
     return 'None specified';
   }
-  switch(value) {
+  return translateStatusCode(String(value));
+}
+
+function toDisplayGBStatus(value) {
+  if (value === undefined || value === null || value === '') {
+    return 'None specified';
+  }
+
+  const statuses = String(value)
+    .split(';')
+    .map((status) => status.trim())
+    .filter(Boolean);
+
+  return statuses.length > 0
+    ? statuses.map(translateStatusCode).join('; ')
+    : 'None specified';
+}
+
+function translateStatusCode(value) {
+  switch (value) {
     case 'DD':
       return 'Data Deficient';
     case 'LC':
