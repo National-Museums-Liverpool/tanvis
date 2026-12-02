@@ -865,6 +865,13 @@
       defaultValue: false,
       info: `Whether to prefer vernacular names over scientific names in the species taxonomy block.`
     }),
+    includeRank: createRule({
+      key: 'includeRank',
+      datasetName: 'visIncludeRank',
+      parseAndValidate: parseAndValidateBoolean,
+      defaultValue: false,
+      info: `Whether to include the taxonomic rank in the species taxonomy block.`
+    }),
     sort: createRule({
       key: 'sort',
       datasetName: 'visSort',
@@ -937,7 +944,7 @@
     'species-name-block': ['taxonId', 'taxonIdSource', 'primaryName', 'secondaryName', 'authority'],
     'species-remarks-block': ['taxonId', 'taxonIdSource'],
     'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
-    'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon'],
+    'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon', 'includeRank'],
     'species-image': ['taxonId', 'taxonIdSource', 'imageVariant', 'uuid', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense'],
     'records-table': ['taxonId', 'taxonIdSource', 'control', 'region', 'pageSize', 'tableResponsive'],
     'general-info-block': [],
@@ -10526,7 +10533,8 @@ div[data-tanvis-controls="species-selector"] {
         fetchTaxonomy({
           apiBase: resolveApiBase(),
           taxonIdentifier,
-          preferCommon: config.preferCommon === true
+          preferCommon: config.preferCommon === true,
+          includeRank: config.includeRank === true
         })
           .then((taxonomy) => {
             if (element.__tanvisSpeciesTaxonomyBlockLoadId !== loadId) {
@@ -10593,16 +10601,17 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisTaxonIdSourceId;
   }
 
-  async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon }) {
+  async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon, includeRank }) {
     const visited = new Set();
     const names = [];
     let currentIdentifier = taxonIdentifier;
 
     while (currentIdentifier && !visited.has(currentIdentifier)) {
       visited.add(currentIdentifier);
-      const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier });
+      const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier, includeRank });
       const scientificName = normalizeValue$1(taxon?.scientific_name);
       const vernacularName = normalizeValue$1(taxon?.vernacular_name);
+      const rank = normalizeValue$1(taxon?.taxon_rank__rank);
       if (scientificName === 'Animalia' || vernacularName === 'Animalia') {
         break;
       }
@@ -10611,7 +10620,7 @@ div[data-tanvis-controls="species-selector"] {
         ? vernacularName || scientificName
         : scientificName || vernacularName;
       if (name) {
-        names.push(name);
+        names.push(includeRank && rank ? `${name} (${rank})` : name);
       }
       currentIdentifier = normalizeValue$1(taxon?.parent_taxon__taxon_identifier);
     }
@@ -10619,9 +10628,12 @@ div[data-tanvis-controls="species-selector"] {
     return names.reverse().join('>');
   }
 
-  async function fetchTaxon({ apiBase, taxonIdentifier }) {
+  async function fetchTaxon({ apiBase, taxonIdentifier, includeRank }) {
     const taxonUrl = resolveTaxonUrl(apiBase, taxonIdentifier);
-    taxonUrl.searchParams.set('include', 'parent-taxon');
+    taxonUrl.searchParams.set(
+      'include',
+      includeRank ? 'parent-taxon,taxon-rank' : 'parent-taxon'
+    );
     const payload = await fetchJson$1(taxonUrl.toString(), 'Failed to load taxon taxonomy');
     return getTaxonRecord$1(payload);
   }

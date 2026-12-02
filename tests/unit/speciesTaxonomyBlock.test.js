@@ -78,6 +78,41 @@ describe('species taxonomy block', () => {
     expect(element.textContent).toBe('Species');
   });
 
+  it('includes and displays taxonomic ranks when includeRank is enabled', async () => {
+    const taxa = {
+      Species: {
+        scientific_name: 'Species',
+        taxon_rank__rank: 'Species',
+        parent_taxon__taxon_identifier: 'genus'
+      },
+      genus: {
+        scientific_name: 'Genus',
+        taxon_rank__rank: 'Genus'
+      }
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const identifier = new URL(url).pathname.split('/').pop();
+      return {
+        ok: true,
+        json: async () => ({ data: taxa[identifier] })
+      };
+    });
+
+    const element = document.createElement('div');
+    renderSpeciesTaxonomyBlock(element, {
+      type: 'species-taxonomy-block',
+      taxonId: 'Species',
+      includeRank: true
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    for (const [url] of globalThis.fetch.mock.calls) {
+      expect(new URL(url).searchParams.get('include')).toBe('parent-taxon,taxon-rank');
+    }
+    expect(element.textContent).toBe('Genus (Genus)>Species (Species)');
+  });
+
   it('stops at Animalia and excludes it from the taxonomy chain', async () => {
     const taxa = {
       Species: {

@@ -79,14 +79,17 @@ describe('parseOptions', () => {
     expect(parseOptions(element).boundaries).toBe(true);
   });
 
-  it('defaults species taxonomy to scientific names and parses data-vis-prefer-common', () => {
+  it('parses the species taxonomy name and rank options', () => {
     const element = document.createElement('div');
     element.dataset.visType = 'species-taxonomy-block';
 
     expect(parseOptions(element).preferCommon).toBe(false);
+    expect(parseOptions(element).includeRank).toBe(false);
 
     element.dataset.visPreferCommon = 'true';
+    element.dataset.visIncludeRank = 'true';
     expect(parseOptions(element).preferCommon).toBe(true);
+    expect(parseOptions(element).includeRank).toBe(true);
   });
 
   it('parses boundaries true when supplied as true', () => {

@@ -761,6 +761,13 @@ const RULES = {
     defaultValue: false,
     info: `Whether to prefer vernacular names over scientific names in the species taxonomy block.`
   }),
+  includeRank: createRule({
+    key: 'includeRank',
+    datasetName: 'visIncludeRank',
+    parseAndValidate: parseAndValidateBoolean,
+    defaultValue: false,
+    info: `Whether to include the taxonomic rank in the species taxonomy block.`
+  }),
   sort: createRule({
     key: 'sort',
     datasetName: 'visSort',
@@ -833,7 +840,7 @@ const VIS_TYPE_RULE_SETS = {
   'species-name-block': ['taxonId', 'taxonIdSource', 'primaryName', 'secondaryName', 'authority'],
   'species-remarks-block': ['taxonId', 'taxonIdSource'],
   'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
-  'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon'],
+  'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon', 'includeRank'],
   'species-image': ['taxonId', 'taxonIdSource', 'imageVariant', 'uuid', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense'],
   'records-table': ['taxonId', 'taxonIdSource', 'control', 'region', 'pageSize', 'tableResponsive'],
   'general-info-block': [],

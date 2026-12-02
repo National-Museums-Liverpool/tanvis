@@ -53,7 +53,8 @@ export function createSpeciesTaxonomyBlockAdapter() {
       fetchTaxonomy({
         apiBase: resolveApiBase(),
         taxonIdentifier,
-        preferCommon: config.preferCommon === true
+        preferCommon: config.preferCommon === true,
+        includeRank: config.includeRank === true
       })
         .then((taxonomy) => {
           if (element.__tanvisSpeciesTaxonomyBlockLoadId !== loadId) {
@@ -120,16 +121,17 @@ function clearTaxonIdSourceSubscription(element) {
   delete element.__tanvisTaxonIdSourceId;
 }
 
-async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon }) {
+async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon, includeRank }) {
   const visited = new Set();
   const names = [];
   let currentIdentifier = taxonIdentifier;
 
   while (currentIdentifier && !visited.has(currentIdentifier)) {
     visited.add(currentIdentifier);
-    const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier });
+    const taxon = await fetchTaxon({ apiBase, taxonIdentifier: currentIdentifier, includeRank });
     const scientificName = normalizeValue(taxon?.scientific_name);
     const vernacularName = normalizeValue(taxon?.vernacular_name);
+    const rank = normalizeValue(taxon?.taxon_rank__rank);
     if (scientificName === 'Animalia' || vernacularName === 'Animalia') {
       break;
     }
@@ -138,7 +140,7 @@ async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon }) {
       ? vernacularName || scientificName
       : scientificName || vernacularName;
     if (name) {
-      names.push(name);
+      names.push(includeRank && rank ? `${name} (${rank})` : name);
     }
     currentIdentifier = normalizeValue(taxon?.parent_taxon__taxon_identifier);
   }
@@ -146,9 +148,12 @@ async function fetchTaxonomy({ apiBase, taxonIdentifier, preferCommon }) {
   return names.reverse().join('>');
 }
 
-async function fetchTaxon({ apiBase, taxonIdentifier }) {
+async function fetchTaxon({ apiBase, taxonIdentifier, includeRank }) {
   const taxonUrl = resolveTaxonUrl(apiBase, taxonIdentifier);
-  taxonUrl.searchParams.set('include', 'parent-taxon');
+  taxonUrl.searchParams.set(
+    'include',
+    includeRank ? 'parent-taxon,taxon-rank' : 'parent-taxon'
+  );
   const payload = await fetchJson(taxonUrl.toString(), 'Failed to load taxon taxonomy');
   return getTaxonRecord(payload);
 }
