@@ -5522,6 +5522,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   const OCCURRENCES_RESOURCE$2 = 'occurrences';
+  const SPECIES_MAP_DATA_APPLIED_EVENT$1 = 'species-map-data-applied';
   const DEFAULT_PAGE_SIZE = 10;
   const DEFAULT_PLACEHOLDER_TEXT$4 = 'No species selected.';
 
@@ -5549,6 +5550,9 @@ div[data-tanvis-controls="species-selector"] {
       render(element, config) {
         clearControlSubscription$4(element);
         clearTaxonIdSourceSubscription$8(element);
+        delete element.__tanvisRecordsTableInstance;
+        delete element.__tanvisSummaryElement;
+        delete element.__tanvisSummaryState;
         const status = createVisStatusReporter(element);
         clearElement(element);
         status.showInfo('Loading...');
@@ -5565,6 +5569,8 @@ div[data-tanvis-controls="species-selector"] {
         const apiBase = resolveApiBase();
         const loadId = (element.__tanvisRecordsTableLoadId || 0) + 1;
         element.__tanvisRecordsTableLoadId = loadId;
+        let occurrenceDataGeneration = 0;
+        let activeGridReference = renderConfig.gridReference;
         element.dataset.visRegion = normalizeRegionDatasetValue$1(renderConfig.region);
         element.dataset.visTaxonid = taxonIdentifier;
         const pageSize = getConfiguredPageSize(renderConfig);
@@ -5614,6 +5620,11 @@ div[data-tanvis-controls="species-selector"] {
                 taxonId,
                 gridReference
               });
+            },
+            () => {
+              occurrenceDataGeneration += 1;
+              activeGridReference = undefined;
+              showNoSpeciesSelected(element);
             }
           );
         }
@@ -5648,9 +5659,13 @@ div[data-tanvis-controls="species-selector"] {
           Tabulator,
           pageSize,
           tableResponsive: renderConfig.tableResponsive,
-          requestPage: async ({ pageNumber, pageSize: requestedPageSize }) => {
+          getRequestGeneration: () => occurrenceDataGeneration,
+          requestPage: async ({ pageNumber, pageSize: requestedPageSize, requestGeneration }) => {
             const taxonInfo = await getTaxonInfoForRender();
-            if (element.__tanvisRecordsTableLoadId !== loadId) {
+            if (
+              element.__tanvisRecordsTableLoadId !== loadId
+              || requestGeneration !== occurrenceDataGeneration
+            ) {
               return {
                 data: [],
                 last_page: 1,
@@ -5663,12 +5678,15 @@ div[data-tanvis-controls="species-selector"] {
               taxonIdentifier,
               taxonInfo,
               region: renderConfig.region,
-              gridReference: renderConfig.gridReference,
+              gridReference: activeGridReference,
               pageNumber,
               pageSize: requestedPageSize
             });
 
-            if (element.__tanvisRecordsTableLoadId !== loadId) {
+            if (
+              element.__tanvisRecordsTableLoadId !== loadId
+              || requestGeneration !== occurrenceDataGeneration
+            ) {
               return {
                 data: [],
                 last_page: 1,
@@ -5761,12 +5779,34 @@ div[data-tanvis-controls="species-selector"] {
     summary.textContent = buildSummaryText(state.count, state.region, state.gridReference);
   }
 
+  function showNoSpeciesSelected(element) {
+    const table = element?.__tanvisRecordsTableInstance;
+    if (typeof table?.clearData === 'function') {
+      table.clearData();
+    }
+
+    clearElement(element);
+    delete element.__tanvisRecordsTableInstance;
+    delete element.__tanvisSummaryElement;
+    delete element.__tanvisSummaryState;
+    renderPlaceholder$3(element);
+  }
+
   function formatTableRegionLabel(region) {
     return formatRegionLabel(region);
   }
 
   // Columns are not fixed since the table shows whatever attributes the occurrences API returns.
-  function createTableContainer({ Tabulator, pageSize, tableResponsive, requestPage, element, loadId, status }) {
+  function createTableContainer({
+    Tabulator,
+    pageSize,
+    tableResponsive,
+    requestPage,
+    getRequestGeneration,
+    element,
+    loadId,
+    status
+  }) {
     const container = document.createElement('div');
     element.appendChild(container);
     const responsiveLayout = tableResponsive === 'false'
@@ -5798,12 +5838,16 @@ div[data-tanvis-controls="species-selector"] {
         return url;
       },
       ajaxRequestFunc: async (url, config, params) => {
+        const requestGeneration = getRequestGeneration();
         try {
           const pageNumber = Number(params?.page || 1);
           const requestedPageSize = Number(params?.size || pageSize);
-          return await requestPage({ pageNumber, pageSize: requestedPageSize });
+          return await requestPage({ pageNumber, pageSize: requestedPageSize, requestGeneration });
         } catch (error) {
-          if (element.__tanvisRecordsTableLoadId === loadId) {
+          if (
+            element.__tanvisRecordsTableLoadId === loadId
+            && requestGeneration === getRequestGeneration()
+          ) {
             clearElement(element);
             status.showError(normalizeErrorMessage(error, 'Failed to render records table'));
           }
@@ -5814,6 +5858,7 @@ div[data-tanvis-controls="species-selector"] {
 
     container.dataset.tanvisTableContainer = 'true';
     container.__tanvisTable = table;
+    element.__tanvisRecordsTableInstance = table;
     return { container, table };
   }
 
@@ -5965,7 +6010,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisTaxonIdSourceCleanup;
   }
 
-  function subscribeToTaxonIdSource$8(taxonIdSourceId, onSpeciesSelected, onTetradClicked) {
+  function subscribeToTaxonIdSource$8(taxonIdSourceId, onSpeciesSelected, onTetradClicked, onMapDataApplied) {
     if (typeof document === 'undefined') {
       return undefined;
     }
@@ -5995,11 +6040,17 @@ div[data-tanvis-controls="species-selector"] {
       onTetradClicked?.({ taxonId, gridReference });
     };
 
+    const handleMapDataApplied = () => {
+      onMapDataApplied?.();
+    };
+
     taxonIdSourceElement.addEventListener('taxon-identified', onTaxonIdentified);
     taxonIdSourceElement.addEventListener('tetrad-clicked', handleTetradClicked);
+    taxonIdSourceElement.addEventListener(SPECIES_MAP_DATA_APPLIED_EVENT$1, handleMapDataApplied);
     return () => {
       taxonIdSourceElement.removeEventListener('taxon-identified', onTaxonIdentified);
       taxonIdSourceElement.removeEventListener('tetrad-clicked', handleTetradClicked);
+      taxonIdSourceElement.removeEventListener(SPECIES_MAP_DATA_APPLIED_EVENT$1, handleMapDataApplied);
     };
   }
 
@@ -7109,6 +7160,7 @@ div[data-tanvis-controls="species-selector"] {
 
   const OCCURRENCES_RESOURCE$1 = 'occurrences';
   const OCCURRENCES_MAP_TYPE_KEY = 'occurrences';
+  const SPECIES_MAP_DATA_APPLIED_EVENT = 'species-map-data-applied';
   const DEFAULT_PAGE_LIMIT$4 = 10000;
 
   function shouldLogSpeciesMapDebug() {
@@ -7312,7 +7364,8 @@ div[data-tanvis-controls="species-selector"] {
               species: speciesCode,
               mapInstanceId: map?.__tanvisMapInstanceId,
               mapRegion: map?.__tanvisMapRegion,
-              elementId: element.id
+              elementId: element.id,
+              eventTarget: element
             });
           } finally {
             hideMapDataBusyIndicator(mapContainer, loadId);
@@ -7390,7 +7443,8 @@ div[data-tanvis-controls="species-selector"] {
               species: speciesCode,
               mapInstanceId: map?.__tanvisMapInstanceId,
               mapRegion: map?.__tanvisMapRegion,
-              elementId: element.id
+              elementId: element.id,
+              eventTarget: element
             });
           } catch (error) {
             if (element.__tanvisSpeciesMapLoadId !== loadId) {
@@ -7708,6 +7762,16 @@ div[data-tanvis-controls="species-selector"] {
     map.setMapType(OCCURRENCES_MAP_TYPE_KEY);
 
     map.redrawMap();
+
+    if (typeof context.eventTarget?.dispatchEvent === 'function') {
+      context.eventTarget.dispatchEvent(new CustomEvent(SPECIES_MAP_DATA_APPLIED_EVENT, {
+        detail: {
+          taxonId: context.species || '',
+          region: context.region || ''
+        },
+        bubbles: true
+      }));
+    }
 
     return map;
   }

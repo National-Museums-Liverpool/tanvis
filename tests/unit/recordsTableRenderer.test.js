@@ -70,6 +70,42 @@ describe('renderRecordsTable', () => {
     expect(unfilteredRequestUrl.searchParams.has('grid_ref_2km[eq]')).toBe(false);
   });
 
+  it('clears a linked records table when species map data are applied', () => {
+    const tableInstances = [];
+    window.Tabulator = function Tabulator() {
+      const instance = { clearData: vi.fn() };
+      tableInstances.push(instance);
+      return instance;
+    };
+
+    const taxonIdSource = document.createElement('div');
+    taxonIdSource.id = 'linked-map';
+    document.body.appendChild(taxonIdSource);
+
+    const element = document.createElement('div');
+    renderRecordsTable(element, {
+      type: 'records-table',
+      taxonId: 'OLD-TAXON',
+      region: 'vc-58',
+      taxonIdSource: 'linked-map'
+    });
+
+    taxonIdSource.dispatchEvent(new CustomEvent('tetrad-clicked', {
+      detail: {
+        taxonId: 'CLICKED-TAXON',
+        gridReference: 'SJ58D'
+      }
+    }));
+
+    expect(element.querySelector('.tanvis-table-header-text').textContent).toBe('0 records in SJ58D');
+    taxonIdSource.dispatchEvent(new CustomEvent('species-map-data-applied'));
+
+    expect(tableInstances[1].clearData).toHaveBeenCalledOnce();
+    expect(element.querySelector('[data-tanvis-records-table="placeholder"]').textContent)
+      .toBe('No species selected.');
+    expect(element.querySelector('.tanvis-table-header-text')).toBeNull();
+  });
+
   it('filters higher taxa by scientific name and reuses taxon info across pages', async () => {
     const pageResults = [];
     const tabulatorOptions = [];

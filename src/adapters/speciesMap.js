@@ -21,6 +21,7 @@ import { resolveApiBase } from '../config/apiBase.js';
 
 const OCCURRENCES_RESOURCE = 'occurrences';
 const OCCURRENCES_MAP_TYPE_KEY = 'occurrences';
+const SPECIES_MAP_DATA_APPLIED_EVENT = 'species-map-data-applied';
 const DEFAULT_PAGE_LIMIT = 10000;
 
 function shouldLogSpeciesMapDebug() {
@@ -224,7 +225,8 @@ export function createSpeciesMapAdapter() {
             species: speciesCode,
             mapInstanceId: map?.__tanvisMapInstanceId,
             mapRegion: map?.__tanvisMapRegion,
-            elementId: element.id
+            elementId: element.id,
+            eventTarget: element
           });
         } finally {
           hideMapDataBusyIndicator(mapContainer, loadId);
@@ -302,7 +304,8 @@ export function createSpeciesMapAdapter() {
             species: speciesCode,
             mapInstanceId: map?.__tanvisMapInstanceId,
             mapRegion: map?.__tanvisMapRegion,
-            elementId: element.id
+            elementId: element.id,
+            eventTarget: element
           });
         } catch (error) {
           if (element.__tanvisSpeciesMapLoadId !== loadId) {
@@ -620,6 +623,16 @@ export function applyOccurrenceDataToMap(map, occurrenceRows = [], context = {})
   map.setMapType(OCCURRENCES_MAP_TYPE_KEY);
 
   map.redrawMap();
+
+  if (typeof context.eventTarget?.dispatchEvent === 'function') {
+    context.eventTarget.dispatchEvent(new CustomEvent(SPECIES_MAP_DATA_APPLIED_EVENT, {
+      detail: {
+        taxonId: context.species || '',
+        region: context.region || ''
+      },
+      bubbles: true
+    }));
+  }
 
   return map;
 }

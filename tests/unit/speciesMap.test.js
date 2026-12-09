@@ -242,12 +242,21 @@ describe('species map redraw flow', () => {
         calls.push(['redrawMap']);
       }
     };
+    const eventTarget = document.createElement('div');
+    eventTarget.addEventListener('species-map-data-applied', (event) => {
+      calls.push(['species-map-data-applied', event.detail]);
+    });
 
-    applyOccurrenceDataToMap(map, [{ grid_ref_2km: 'SJ58D' }]);
+    applyOccurrenceDataToMap(map, [{ grid_ref_2km: 'SJ58D' }], {
+      eventTarget,
+      species: 'ABC123',
+      region: 'VC-58'
+    });
 
     expect(calls).toEqual([
       ['setMapType', 'occurrences'],
-      ['redrawMap']
+      ['redrawMap'],
+      ['species-map-data-applied', { taxonId: 'ABC123', region: 'VC-58' }]
     ]);
   });
 

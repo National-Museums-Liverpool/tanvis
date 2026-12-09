@@ -121,7 +121,7 @@ Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, 
 - `data-vis-dot-colour`: any CSS colour, or `viridis`, `cividis`, `CBblue`, `CBpurple`, `BuPu`, `PuBuGn`, `YlGn` or `YlOrRd` to colour dots by record count using a sequential gradient.
 - `data-vis-transformation`: applies a transformation to the metric used to colour the dots. This is useful to mitigate the skewing effect of outliers (e.g. extreme high record or species counts for a single tetrad): `none`, `deciles`, `sqrt`, `cbrt`, `log10` or `log`.
 
-Occurrences are fetched from the TanHub `occurrences` API for the taxon and region. Clicking a tetrad raises a `tetrad-clicked` event (used by `records-table`). Requires D3 and BRC Atlas (plus Leaflet for Leaflet maps) before Tanvis.
+Occurrences are fetched from the TanHub `occurrences` API for the taxon and region. Clicking a tetrad raises a `tetrad-clicked` event (used by `records-table`). After occurrence data are applied and a map redraw is requested, the map raises a bubbling `species-map-data-applied` event with `detail.taxonId` and `detail.region`; linked records tables clear their current results on this event. Requires D3 and BRC Atlas (plus Leaflet for Leaflet maps) before Tanvis.
 
 ```html
 <div
@@ -256,7 +256,7 @@ Additional attribute: `data-vis-year` (default `2000`; `yyyy` or `year-n`). List
 
 ### Records Table (`records-table`)
 
-Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-page-size`. Uses Tabulator to list a defined set of occurrence fields for the taxon and region, including taxon, date, source, grid reference, location, recorder, identifier, verification, sex, stage, quantity, regions, data provider, dataset and license. Other API fields are omitted. When `data-vis-taxon-id-source` points at a species map, clicking a tetrad on the map (`tetrad-clicked`) filters the table to that tetrad.
+Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-page-size`. Uses Tabulator to list a defined set of occurrence fields for the taxon and region, including taxon, date, source, grid reference, location, recorder, identifier, verification, sex, stage, quantity, regions, data provider, dataset and license. Other API fields are omitted. When `data-vis-taxon-id-source` points at a species map, clicking a tetrad on the map (`tetrad-clicked`) filters the table to that tetrad; when the map applies new occurrence data (`species-map-data-applied`), the linked table is cleared.
 
 ```html
 <div 
