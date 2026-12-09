@@ -155,18 +155,30 @@ export function createTaxonGroupControls({
     allOption.textContent = 'All groups';
     select.appendChild(allOption);
 
-    for (const group of state.groups) {
-      const option = document.createElement('option');
-      option.value = group.external_key;
+    const visibleGroups = state.labelMode === 'vernacular'
+      ? state.groups.filter((group) => typeof group?.friendly === 'string' && group.friendly.trim())
+      : state.groups;
+    const groupOptions = visibleGroups.map((group) => {
       const parsedNames = parseTaxonGroupDisplayNames(group);
       const displayName = state.labelMode === 'vernacular'
         ? (parsedNames.vernacularName || parsedNames.scientificName || group.external_key)
         : (parsedNames.scientificName || parsedNames.vernacularName || group.external_key);
+
+      return { group, displayName };
+    });
+
+    if (state.labelMode === 'vernacular') {
+      groupOptions.sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }));
+    }
+
+    for (const { group, displayName } of groupOptions) {
+      const option = document.createElement('option');
+      option.value = group.external_key;
       option.textContent = displayName;
       select.appendChild(option);
     }
 
-    if (state.groups.length > 0 && !state.groups.some((group) => group.external_key === currentSelectedValue)) {
+    if (state.groups.length > 0 && !visibleGroups.some((group) => group.external_key === currentSelectedValue)) {
       state.selectedValue = '';
       select.value = '';
     } else {
@@ -177,6 +189,7 @@ export function createTaxonGroupControls({
     if (previousSelectedValue !== state.selectedValue) {
       orderControls?.reload();
       familyControls?.reload();
+      publishTaxonGroupChange();
     }
   }
 
