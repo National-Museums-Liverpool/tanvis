@@ -31,7 +31,8 @@ export function createSpeciesSearchControls({ rootElement, apiBase, body, loadTo
   const searchState = {
     query: '',
     searchMode,
-    activeRequestToken: 0
+    activeRequestToken: 0,
+    taxonFilter: getTaxonSearchFilter(rootElement)
   };
 
   label.appendChild(input);
@@ -63,12 +64,18 @@ export function createSpeciesSearchControls({ rootElement, apiBase, body, loadTo
 
   const syncSearchModeFromRoot = () => {
     const nextMode = rootElement?.dataset?.visTaxonGroupLabelMode === 'vernacular' ? 'vernacular' : 'scientific';
-    if (searchState.searchMode !== nextMode) {
+    const nextTaxonFilter = getTaxonSearchFilter(rootElement);
+    const searchModeChanged = searchState.searchMode !== nextMode;
+    const taxonFilterChanged = !areTaxonFiltersEqual(searchState.taxonFilter, nextTaxonFilter);
+
+    if (searchModeChanged) {
       searchState.searchMode = nextMode;
       input.placeholder = getSearchPlaceholder(nextMode);
-      if (searchState.query.trim()) {
-        queueSearch(searchState.query);
-      }
+    }
+
+    searchState.taxonFilter = nextTaxonFilter;
+    if ((searchModeChanged || taxonFilterChanged) && searchState.query.trim()) {
+      queueSearch(searchState.query);
     }
   };
 
@@ -81,14 +88,14 @@ export function createSpeciesSearchControls({ rootElement, apiBase, body, loadTo
     const searchField = searchState.searchMode === 'vernacular'
       ? 'taxon__vernacular_name'
       : 'taxon__scientific_name';
-    const taxonGroupExternalKey = rootElement?.dataset?.visTaxonGroup || '';
+    const taxonFilter = getTaxonSearchFilter(rootElement);
 
     fetchSuggestedTaxa({
       apiBase,
       query,
       searchField,
       sortField: searchState.searchMode === 'vernacular' ? 'taxon__vernacular_name' : 'taxon__scientific_name',
-      taxonGroupExternalKey
+      taxonFilter
     }).then((taxa) => {
       if (!isCurrentLoad() || searchState.activeRequestToken !== currentRequestToken) {
         return;
@@ -210,7 +217,7 @@ export function createSpeciesSearchControls({ rootElement, apiBase, body, loadTo
   return panel;
 }
 
-async function fetchSuggestedTaxa({ apiBase, query, searchField, sortField, taxonGroupExternalKey }) {
+async function fetchSuggestedTaxa({ apiBase, query, searchField, sortField, taxonFilter }) {
   if (!query) {
     return [];
   }
@@ -219,11 +226,11 @@ async function fetchSuggestedTaxa({ apiBase, query, searchField, sortField, taxo
   const url = new URL(resourceUrl.toString());
   url.searchParams.set(`${searchField}[contains]`, query);
   url.searchParams.set('sort', sortField);
-  url.searchParams.set('include', taxonGroupExternalKey ? 'taxon,taxon-group' : 'taxon');
+  url.searchParams.set('include', taxonFilter.include);
   url.searchParams.set('occurrences_count[gte]', '1');
   url.searchParams.set('higher_geography_identifier[eq]', 'null');
-  if (taxonGroupExternalKey) {
-    url.searchParams.set('taxon_group__external_key[eq]', taxonGroupExternalKey);
+  if (taxonFilter.field) {
+    url.searchParams.set(taxonFilter.field, taxonFilter.value);
   }
   url.searchParams.set('limit', String(SPECIES_SEARCH_LIMIT));
 
@@ -238,6 +245,47 @@ function resolveResourceUrl(apiBase, resourceName) {
   baseUrl.search = '';
   baseUrl.hash = '';
   return baseUrl;
+}
+
+function getTaxonSearchFilter(rootElement) {
+  const familyName = rootElement?.dataset?.visTaxonFamily || '';
+  if (familyName) {
+    return {
+      field: 'family__scientific_name',
+      value: familyName,
+      include: 'taxon,parent-taxa'
+    };
+  }
+
+  const orderName = rootElement?.dataset?.visTaxonOrder || '';
+  if (orderName) {
+    return {
+      field: 'order__scientific_name',
+      value: orderName,
+      include: 'taxon,parent-taxa'
+    };
+  }
+
+  const taxonGroupExternalKey = rootElement?.dataset?.visTaxonGroup || '';
+  if (taxonGroupExternalKey) {
+    return {
+      field: 'taxon_group__external_key[eq]',
+      value: taxonGroupExternalKey,
+      include: 'taxon,taxon-group'
+    };
+  }
+
+  return {
+    field: '',
+    value: '',
+    include: 'taxon'
+  };
+}
+
+function areTaxonFiltersEqual(left, right) {
+  return left.field === right.field
+    && left.value === right.value
+    && left.include === right.include;
 }
 
 async function fetchJson(url, defaultErrorMessage) {

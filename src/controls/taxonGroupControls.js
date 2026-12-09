@@ -34,7 +34,9 @@ export function createTaxonGroupControls({
   const state = {
     groups: [],
     selectedValue: initialSelectedValue,
-    labelMode: initialLabelMode
+    labelMode: initialLabelMode,
+    selectedOrderScientificName: '',
+    selectedFamilyScientificName: ''
   };
 
   syncRootDataset();
@@ -55,8 +57,12 @@ export function createTaxonGroupControls({
 
     select.addEventListener('change', () => {
       state.selectedValue = select.value;
+      state.selectedOrderScientificName = '';
+      state.selectedFamilyScientificName = '';
       syncRootDataset();
       publishTaxonGroupChange();
+      orderControls?.clearSelection();
+      familyControls?.clearSelection();
       orderControls?.reload();
       familyControls?.reload();
     });
@@ -73,7 +79,14 @@ export function createTaxonGroupControls({
       loadToken,
       state,
       rank: 'order',
-      allLabel: 'All orders'
+      allLabel: 'All orders',
+      onSelectionChange: (scientificName) => {
+        state.selectedOrderScientificName = scientificName;
+        state.selectedFamilyScientificName = '';
+        syncRootDataset();
+        familyControls?.clearSelection();
+        familyControls?.reload();
+      }
     });
   }
 
@@ -85,7 +98,12 @@ export function createTaxonGroupControls({
       loadToken,
       state,
       rank: 'family',
-      allLabel: 'All families'
+      allLabel: 'All families',
+      getOrderScientificName: () => state.selectedOrderScientificName,
+      onSelectionChange: (scientificName) => {
+        state.selectedFamilyScientificName = scientificName;
+        syncRootDataset();
+      }
     });
   }
 
@@ -132,6 +150,11 @@ export function createTaxonGroupControls({
         select.disabled = false;
         renderOptions();
         if (groupChanged) {
+          state.selectedOrderScientificName = '';
+          state.selectedFamilyScientificName = '';
+          syncRootDataset();
+          orderControls?.clearSelection();
+          familyControls?.clearSelection();
           orderControls?.reload();
           familyControls?.reload();
         }
@@ -187,6 +210,11 @@ export function createTaxonGroupControls({
 
     syncRootDataset();
     if (previousSelectedValue !== state.selectedValue) {
+      state.selectedOrderScientificName = '';
+      state.selectedFamilyScientificName = '';
+      syncRootDataset();
+      orderControls?.clearSelection();
+      familyControls?.clearSelection();
       orderControls?.reload();
       familyControls?.reload();
       publishTaxonGroupChange();
@@ -202,6 +230,8 @@ export function createTaxonGroupControls({
     rootElement.dataset.visTaxonGroupLabelMode = state.labelMode;
     rootElement.dataset.visLanguage = state.labelMode;
     rootElement.dataset.visTaxonGroupNameMode = state.labelMode;
+    rootElement.dataset.visTaxonOrder = state.selectedOrderScientificName;
+    rootElement.dataset.visTaxonFamily = state.selectedFamilyScientificName;
   }
 
   function publishTaxonGroupChange() {
@@ -235,7 +265,17 @@ export function createTaxonGroupControls({
   }
 }
 
-function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state, rank, allLabel }) {
+function createTaxonRankControls({
+  rootElement,
+  apiBase,
+  body,
+  loadToken,
+  state,
+  rank,
+  allLabel,
+  onSelectionChange,
+  getOrderScientificName
+}) {
   const pluralRank = rank === 'family' ? 'families' : `${rank}s`;
   const displayRank = rank.charAt(0).toUpperCase() + rank.slice(1);
   const field = document.createElement('div');
@@ -251,6 +291,12 @@ function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state,
   select.disabled = true;
   field.appendChild(select);
   body.appendChild(field);
+  select.addEventListener('change', () => {
+    const selectedScientificName = select.value
+      ? normalizeScientificName(select.selectedOptions[0]?.textContent)
+      : '';
+    onSelectionChange?.(selectedScientificName);
+  });
 
   const status = createVisStatusReporter(field);
   let taxa = [];
@@ -278,6 +324,9 @@ function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state,
     }
 
     select.value = selectedValue;
+    if (selectedValue && !select.value) {
+      onSelectionChange?.('');
+    }
   };
 
   const reload = () => {
@@ -287,7 +336,13 @@ function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state,
     renderOptions();
     status.showInfo(`Loading ${pluralRank}...`);
 
-    fetchTaxaByRank(apiBase, state.selectedValue, rank, pluralRank)
+    fetchTaxaByRank(
+      apiBase,
+      state.selectedValue,
+      rank,
+      pluralRank,
+      getOrderScientificName?.() || ''
+    )
       .then((nextTaxa) => {
         if (!isCurrentLoad() || requestToken !== currentRequestToken) {
           return;
@@ -316,7 +371,12 @@ function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state,
   renderOptions();
   reload();
 
-  return { reload };
+  return {
+    reload,
+    clearSelection: () => {
+      select.value = '';
+    }
+  };
 }
 
 function normalizeScientificName(value) {
@@ -329,12 +389,20 @@ async function fetchTaxonGroups(apiBase) {
   return getListData(payload);
 }
 
-async function fetchTaxaByRank(apiBase, groupId, rank, pluralRank) {
+async function fetchTaxaByRank(apiBase, groupId, rank, pluralRank, orderScientificName = '') {
   const resourceUrl = resolveResourceUrl(apiBase, 'taxa');
-  resourceUrl.searchParams.set('include', groupId ? 'taxon-group,taxon-rank' : 'taxon-rank');
+  const include = rank === 'family' && orderScientificName
+    ? 'parent-taxa,taxon-rank'
+    : groupId
+      ? 'taxon-group,taxon-rank'
+      : 'taxon-rank';
+  resourceUrl.searchParams.set('include', include);
   resourceUrl.searchParams.set('taxon_rank__rank[eq]', rank);
-  if (groupId) {
+  if (groupId && !(rank === 'family' && orderScientificName)) {
     resourceUrl.searchParams.set('taxon_group__external_key[eq]', groupId);
+  }
+  if (rank === 'family' && orderScientificName) {
+    resourceUrl.searchParams.set('order__scientific_name', orderScientificName);
   }
 
   const payload = await fetchJson(resourceUrl.toString(), `Failed to load ${pluralRank}`);

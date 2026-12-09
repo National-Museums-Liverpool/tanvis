@@ -2817,7 +2817,9 @@ div[data-tanvis-controls="species-selector"] {
     const state = {
       groups: [],
       selectedValue: initialSelectedValue,
-      labelMode: initialLabelMode
+      labelMode: initialLabelMode,
+      selectedOrderScientificName: '',
+      selectedFamilyScientificName: ''
     };
 
     syncRootDataset();
@@ -2838,8 +2840,12 @@ div[data-tanvis-controls="species-selector"] {
 
       select.addEventListener('change', () => {
         state.selectedValue = select.value;
+        state.selectedOrderScientificName = '';
+        state.selectedFamilyScientificName = '';
         syncRootDataset();
         publishTaxonGroupChange();
+        orderControls?.clearSelection();
+        familyControls?.clearSelection();
         orderControls?.reload();
         familyControls?.reload();
       });
@@ -2856,7 +2862,14 @@ div[data-tanvis-controls="species-selector"] {
         loadToken,
         state,
         rank: 'order',
-        allLabel: 'All orders'
+        allLabel: 'All orders',
+        onSelectionChange: (scientificName) => {
+          state.selectedOrderScientificName = scientificName;
+          state.selectedFamilyScientificName = '';
+          syncRootDataset();
+          familyControls?.clearSelection();
+          familyControls?.reload();
+        }
       });
     }
 
@@ -2868,7 +2881,12 @@ div[data-tanvis-controls="species-selector"] {
         loadToken,
         state,
         rank: 'family',
-        allLabel: 'All families'
+        allLabel: 'All families',
+        getOrderScientificName: () => state.selectedOrderScientificName,
+        onSelectionChange: (scientificName) => {
+          state.selectedFamilyScientificName = scientificName;
+          syncRootDataset();
+        }
       });
     }
 
@@ -2915,6 +2933,11 @@ div[data-tanvis-controls="species-selector"] {
           select.disabled = false;
           renderOptions();
           if (groupChanged) {
+            state.selectedOrderScientificName = '';
+            state.selectedFamilyScientificName = '';
+            syncRootDataset();
+            orderControls?.clearSelection();
+            familyControls?.clearSelection();
             orderControls?.reload();
             familyControls?.reload();
           }
@@ -2970,6 +2993,11 @@ div[data-tanvis-controls="species-selector"] {
 
       syncRootDataset();
       if (previousSelectedValue !== state.selectedValue) {
+        state.selectedOrderScientificName = '';
+        state.selectedFamilyScientificName = '';
+        syncRootDataset();
+        orderControls?.clearSelection();
+        familyControls?.clearSelection();
         orderControls?.reload();
         familyControls?.reload();
         publishTaxonGroupChange();
@@ -2985,6 +3013,8 @@ div[data-tanvis-controls="species-selector"] {
       rootElement.dataset.visTaxonGroupLabelMode = state.labelMode;
       rootElement.dataset.visLanguage = state.labelMode;
       rootElement.dataset.visTaxonGroupNameMode = state.labelMode;
+      rootElement.dataset.visTaxonOrder = state.selectedOrderScientificName;
+      rootElement.dataset.visTaxonFamily = state.selectedFamilyScientificName;
     }
 
     function publishTaxonGroupChange() {
@@ -3018,7 +3048,17 @@ div[data-tanvis-controls="species-selector"] {
     }
   }
 
-  function createTaxonRankControls({ rootElement, apiBase, body, loadToken, state, rank, allLabel }) {
+  function createTaxonRankControls({
+    rootElement,
+    apiBase,
+    body,
+    loadToken,
+    state,
+    rank,
+    allLabel,
+    onSelectionChange,
+    getOrderScientificName
+  }) {
     const pluralRank = rank === 'family' ? 'families' : `${rank}s`;
     const displayRank = rank.charAt(0).toUpperCase() + rank.slice(1);
     const field = document.createElement('div');
@@ -3034,6 +3074,12 @@ div[data-tanvis-controls="species-selector"] {
     select.disabled = true;
     field.appendChild(select);
     body.appendChild(field);
+    select.addEventListener('change', () => {
+      const selectedScientificName = select.value
+        ? normalizeScientificName(select.selectedOptions[0]?.textContent)
+        : '';
+      onSelectionChange?.(selectedScientificName);
+    });
 
     const status = createVisStatusReporter(field);
     let taxa = [];
@@ -3061,6 +3107,9 @@ div[data-tanvis-controls="species-selector"] {
       }
 
       select.value = selectedValue;
+      if (selectedValue && !select.value) {
+        onSelectionChange?.('');
+      }
     };
 
     const reload = () => {
@@ -3070,7 +3119,13 @@ div[data-tanvis-controls="species-selector"] {
       renderOptions();
       status.showInfo(`Loading ${pluralRank}...`);
 
-      fetchTaxaByRank(apiBase, state.selectedValue, rank, pluralRank)
+      fetchTaxaByRank(
+        apiBase,
+        state.selectedValue,
+        rank,
+        pluralRank,
+        getOrderScientificName?.() || ''
+      )
         .then((nextTaxa) => {
           if (!isCurrentLoad() || requestToken !== currentRequestToken) {
             return;
@@ -3099,7 +3154,12 @@ div[data-tanvis-controls="species-selector"] {
     renderOptions();
     reload();
 
-    return { reload };
+    return {
+      reload,
+      clearSelection: () => {
+        select.value = '';
+      }
+    };
   }
 
   function normalizeScientificName(value) {
@@ -3112,12 +3172,20 @@ div[data-tanvis-controls="species-selector"] {
     return getListData$7(payload);
   }
 
-  async function fetchTaxaByRank(apiBase, groupId, rank, pluralRank) {
+  async function fetchTaxaByRank(apiBase, groupId, rank, pluralRank, orderScientificName = '') {
     const resourceUrl = resolveResourceUrl$8(apiBase, 'taxa');
-    resourceUrl.searchParams.set('include', groupId ? 'taxon-group,taxon-rank' : 'taxon-rank');
+    const include = rank === 'family' && orderScientificName
+      ? 'parent-taxa,taxon-rank'
+      : groupId
+        ? 'taxon-group,taxon-rank'
+        : 'taxon-rank';
+    resourceUrl.searchParams.set('include', include);
     resourceUrl.searchParams.set('taxon_rank__rank[eq]', rank);
-    if (groupId) {
+    if (groupId && !(rank === 'family' && orderScientificName)) {
       resourceUrl.searchParams.set('taxon_group__external_key[eq]', groupId);
+    }
+    if (rank === 'family' && orderScientificName) {
+      resourceUrl.searchParams.set('order__scientific_name', orderScientificName);
     }
 
     const payload = await fetchJson$c(resourceUrl.toString(), `Failed to load ${pluralRank}`);
@@ -3197,7 +3265,8 @@ div[data-tanvis-controls="species-selector"] {
     const searchState = {
       query: '',
       searchMode,
-      activeRequestToken: 0
+      activeRequestToken: 0,
+      taxonFilter: getTaxonSearchFilter(rootElement)
     };
 
     label.appendChild(input);
@@ -3229,12 +3298,18 @@ div[data-tanvis-controls="species-selector"] {
 
     const syncSearchModeFromRoot = () => {
       const nextMode = rootElement?.dataset?.visTaxonGroupLabelMode === 'vernacular' ? 'vernacular' : 'scientific';
-      if (searchState.searchMode !== nextMode) {
+      const nextTaxonFilter = getTaxonSearchFilter(rootElement);
+      const searchModeChanged = searchState.searchMode !== nextMode;
+      const taxonFilterChanged = !areTaxonFiltersEqual(searchState.taxonFilter, nextTaxonFilter);
+
+      if (searchModeChanged) {
         searchState.searchMode = nextMode;
         input.placeholder = getSearchPlaceholder(nextMode);
-        if (searchState.query.trim()) {
-          queueSearch(searchState.query);
-        }
+      }
+
+      searchState.taxonFilter = nextTaxonFilter;
+      if ((searchModeChanged || taxonFilterChanged) && searchState.query.trim()) {
+        queueSearch(searchState.query);
       }
     };
 
@@ -3247,14 +3322,14 @@ div[data-tanvis-controls="species-selector"] {
       const searchField = searchState.searchMode === 'vernacular'
         ? 'taxon__vernacular_name'
         : 'taxon__scientific_name';
-      const taxonGroupExternalKey = rootElement?.dataset?.visTaxonGroup || '';
+      const taxonFilter = getTaxonSearchFilter(rootElement);
 
       fetchSuggestedTaxa({
         apiBase,
         query,
         searchField,
         sortField: searchState.searchMode === 'vernacular' ? 'taxon__vernacular_name' : 'taxon__scientific_name',
-        taxonGroupExternalKey
+        taxonFilter
       }).then((taxa) => {
         if (!isCurrentLoad() || searchState.activeRequestToken !== currentRequestToken) {
           return;
@@ -3376,7 +3451,7 @@ div[data-tanvis-controls="species-selector"] {
     return panel;
   }
 
-  async function fetchSuggestedTaxa({ apiBase, query, searchField, sortField, taxonGroupExternalKey }) {
+  async function fetchSuggestedTaxa({ apiBase, query, searchField, sortField, taxonFilter }) {
     if (!query) {
       return [];
     }
@@ -3385,11 +3460,11 @@ div[data-tanvis-controls="species-selector"] {
     const url = new URL(resourceUrl.toString());
     url.searchParams.set(`${searchField}[contains]`, query);
     url.searchParams.set('sort', sortField);
-    url.searchParams.set('include', taxonGroupExternalKey ? 'taxon,taxon-group' : 'taxon');
+    url.searchParams.set('include', taxonFilter.include);
     url.searchParams.set('occurrences_count[gte]', '1');
     url.searchParams.set('higher_geography_identifier[eq]', 'null');
-    if (taxonGroupExternalKey) {
-      url.searchParams.set('taxon_group__external_key[eq]', taxonGroupExternalKey);
+    if (taxonFilter.field) {
+      url.searchParams.set(taxonFilter.field, taxonFilter.value);
     }
     url.searchParams.set('limit', String(SPECIES_SEARCH_LIMIT));
 
@@ -3404,6 +3479,47 @@ div[data-tanvis-controls="species-selector"] {
     baseUrl.search = '';
     baseUrl.hash = '';
     return baseUrl;
+  }
+
+  function getTaxonSearchFilter(rootElement) {
+    const familyName = rootElement?.dataset?.visTaxonFamily || '';
+    if (familyName) {
+      return {
+        field: 'family__scientific_name',
+        value: familyName,
+        include: 'taxon,parent-taxa'
+      };
+    }
+
+    const orderName = rootElement?.dataset?.visTaxonOrder || '';
+    if (orderName) {
+      return {
+        field: 'order__scientific_name',
+        value: orderName,
+        include: 'taxon,parent-taxa'
+      };
+    }
+
+    const taxonGroupExternalKey = rootElement?.dataset?.visTaxonGroup || '';
+    if (taxonGroupExternalKey) {
+      return {
+        field: 'taxon_group__external_key[eq]',
+        value: taxonGroupExternalKey,
+        include: 'taxon,taxon-group'
+      };
+    }
+
+    return {
+      field: '',
+      value: '',
+      include: 'taxon'
+    };
+  }
+
+  function areTaxonFiltersEqual(left, right) {
+    return left.field === right.field
+      && left.value === right.value
+      && left.include === right.include;
   }
 
   async function fetchJson$b(url, defaultErrorMessage) {
