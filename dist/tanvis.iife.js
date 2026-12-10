@@ -2103,6 +2103,15 @@ div[data-tanvis-controls="species-selector"] {
   stroke-width: 2;
 }
 
+.tanvis-species-image-lightbox-close svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
 .tanvis-species-image-lightbox-close:disabled,
 .tanvis-species-image-lightbox-zoom:disabled {
   cursor: not-allowed;
@@ -12838,7 +12847,14 @@ div[data-tanvis-controls="species-selector"] {
     closeButton.type = 'button';
     closeButton.className = 'tanvis-species-image-lightbox-close';
     closeButton.setAttribute('aria-label', 'Close full-size image');
-    closeButton.textContent = 'Close';
+    const closeIcon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    closeIcon.setAttribute('viewBox', '0 0 24 24');
+    closeIcon.setAttribute('aria-hidden', 'true');
+    closeIcon.setAttribute('focusable', 'false');
+    const closePath = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+    closePath.setAttribute('d', 'M6 6L18 18M18 6L6 18');
+    closeIcon.appendChild(closePath);
+    closeButton.appendChild(closeIcon);
 
     const controls = doc.createElement('div');
     controls.className = 'tanvis-species-image-lightbox-controls';

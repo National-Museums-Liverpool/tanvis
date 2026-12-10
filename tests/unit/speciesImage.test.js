@@ -298,6 +298,10 @@ describe('species-image', () => {
     expect(lightbox.querySelector('img').alt).toBe('Test moth');
     expect(getComputedStyle(lightbox).position).toBe('fixed');
     expect(getComputedStyle(lightbox.querySelector('img')).maxWidth).toBe('calc(100vw - 2rem)');
+    const closeButton = lightbox.querySelector('.tanvis-species-image-lightbox-close');
+    expect(closeButton.getAttribute('aria-label')).toBe('Close full-size image');
+    expect(closeButton.textContent).toBe('');
+    expect(closeButton.querySelector('svg[aria-hidden="true"] path').getAttribute('d')).toBe('M6 6L18 18M18 6L6 18');
 
     const fullImage = lightbox.querySelector('img');
     fullImage.getBoundingClientRect = () => ({ width: 400, height: 300 });

@@ -633,6 +633,15 @@ div[data-tanvis-controls="species-selector"] {
   stroke-width: 2;
 }
 
+.tanvis-species-image-lightbox-close svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
 .tanvis-species-image-lightbox-close:disabled,
 .tanvis-species-image-lightbox-zoom:disabled {
   cursor: not-allowed;
