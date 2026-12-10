@@ -164,6 +164,7 @@ function tanvis_wp_needs( $type, $map_type ) {
 		case 'increasing-species-table':
 		case 'species-absent-table':
 		case 'records-table':
+		case 'taxonomy-checklist-table':
 			return array( 'tabulator' );
 		case 'species-map':
 		case 'grid-stats-map':

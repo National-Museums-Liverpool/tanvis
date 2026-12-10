@@ -72,4 +72,19 @@ class Tanvis_Assets_Test extends WP_UnitTestCase {
 		$this->assertContains( 'tanvis-brccharts', wp_scripts()->registered['tanvis']->deps );
 		$this->assertContains( 'tanvis-d3', wp_scripts()->registered['tanvis-brccharts']->deps );
 	}
+
+	public function test_taxonomy_checklist_table_enqueues_tabulator_assets() {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => '[tanvis type="taxonomy-checklist-table"]',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+
+		do_action( 'wp_enqueue_scripts' );
+
+		$this->assertTrue( wp_style_is( 'tanvis-tabulator', 'enqueued' ) );
+		$this->assertTrue( wp_script_is( 'tanvis-tabulator', 'enqueued' ) );
+		$this->assertContains( 'tanvis-tabulator', wp_scripts()->registered['tanvis']->deps );
+	}
 }
