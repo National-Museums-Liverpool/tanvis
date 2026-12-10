@@ -47,7 +47,7 @@ describe('createTaxonGroupControls', () => {
     });
   });
 
-  it('sorts vernacular group options and hides groups without friendly labels', async () => {
+  it('excludes groups without friendly labels in both modes and sorts vernacular options', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -76,14 +76,14 @@ describe('createTaxonGroupControls', () => {
     document.body.appendChild(targetBody);
 
     const select = targetBody.querySelector('select');
-    await vi.waitFor(() => expect(select.options).toHaveLength(5));
+    await vi.waitFor(() => expect(select.options).toHaveLength(4));
     expect(Array.from(select.options, (option) => option.textContent)).toEqual([
       'All groups',
       'Zebras (Mammalia)',
-      'Coleoptera',
       'Flies (Diptera)',
       'Bees (Apidae)'
     ]);
+    expect(rootElement.dataset.visTaxonGroup).toBe('');
 
     const vernacularInput = targetBody.querySelector('input[value="vernacular"]');
     vernacularInput.checked = true;
@@ -119,8 +119,8 @@ describe('createTaxonGroupControls', () => {
           ok: true,
           json: async () => ({
             data: [
-              { title: 'Flies', external_key: 'flies' },
-              { title: 'Beetles', external_key: 'beetles' }
+              { title: 'Flies', friendly: 'Flies', external_key: 'flies' },
+              { title: 'Beetles', friendly: 'Beetles', external_key: 'beetles' }
             ]
           })
         };

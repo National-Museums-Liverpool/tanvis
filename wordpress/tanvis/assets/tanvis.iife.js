@@ -13361,7 +13361,7 @@ div[data-tanvis-controls="species-selector"] {
     return elements.map((element) => render(element));
   }
 
-  const version = '1.3.6';
+  const version = '1.4.0';
 
   if (typeof window !== 'undefined') {
     window.Tanvis = window.Tanvis || {};
