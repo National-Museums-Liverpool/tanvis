@@ -238,6 +238,33 @@
     return ret;
   }
 
+  function parseAndValidateImageSpec(value, dataset, config, element, rule) {
+    const ret = {value: undefined, error: undefined, message: undefined};
+    const rm = requiredButMissing(value, dataset, config, element, rule);
+    if (rm) return rm;
+
+    if (typeof value === 'undefined' || value === null || value === '') {
+      ret.value = rule.defaultValue;
+      return ret;
+    }
+
+    const imageSpec = typeof value === 'string' ? value.trim() : '';
+    if (!imageSpec) {
+      ret.value = rule.defaultValue;
+      return ret;
+    }
+
+    const imageSpecs = imageSpec.split(/\s+/);
+    if (!imageSpecs.every((spec) => /^[^:\s]+(?::[^:\s]+)?$/.test(spec))) {
+      ret.error = true;
+      ret.message = infoString(value, rule);
+      return ret;
+    }
+
+    ret.value = imageSpecs.join(' ');
+    return ret;
+  }
+
   function parseAndValidateSet(value, dataset, config, element, rule) {
     const ret = {value: undefined, error: undefined, message: undefined};
 
@@ -273,6 +300,26 @@
       ret.value = rule.defaultValue;
     } else {
       // Validate that the value is a positive integer
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        ret.error = true;
+        ret.message = infoString(value, rule);
+        return ret;
+      }
+      ret.value = parsed;
+    }
+
+    return ret;
+  }
+
+  function parseAndValidatePositiveNumber(value, dataset, config, element, rule) {
+    const ret = {value: undefined, error: undefined, message: undefined};
+    const rm = requiredButMissing(value, dataset, config, element, rule);
+    if (rm) return rm;
+
+    if (typeof(value) === 'undefined' || value === null || value === '') {
+      ret.value = rule.defaultValue;
+    } else {
       const parsed = Number(value);
       if (!Number.isFinite(parsed) || parsed <= 0) {
         ret.error = true;
@@ -489,6 +536,27 @@
       defaultValue: true,
       info: `Whether to show the license, if available, for the species image.`
     }),
+    fullImageOnClick: createRule({
+      key: 'fullImageOnClick',
+      datasetName: 'visFullImageOnClick',
+      parseAndValidate: parseAndValidateBoolean,
+      defaultValue: true,
+      info: `Whether clicking a species image opens its original image in a screen-fitted lightbox.`
+    }),
+    slideshow: createRule({
+      key: 'slideshow',
+      datasetName: 'visSlideshow',
+      parseAndValidate: parseAndValidateBoolean,
+      defaultValue: false,
+      info: `Whether multiple species images should be shown as an automatically advancing slideshow.`
+    }),
+    slideshowInterval: createRule({
+      key: 'slideshowInterval',
+      datasetName: 'visSlideshowInterval',
+      parseAndValidate: parseAndValidatePositiveNumber,
+      defaultValue: 5,
+      info: `The number of seconds between automatic slideshow advances. Must be a positive number.`
+    }),
     fontSize: createRule({
       key: 'fontSize',
       datasetName: 'visFontSize',
@@ -701,6 +769,16 @@
       defaultValue: '',
       info: `The specific UUID of a specific image to display (get this from TanHub). This is a string value. Note that when
       this is specified, the sort order and 'is_primary' flags will be ignored.`
+    }),
+    imageSpec: createRule({
+      key: 'imageSpec',
+      datasetName: 'visImageSpec',
+      parseAndValidate: parseAndValidateImageSpec,
+      defaultValue: '',
+      info: `One or more space-separated taxon identifiers and optional image UUIDs in the form 'taxonid[:uuid]'.
+      UUIDs specified here will always take precedence over other values indicated in the data-vis-taxonid and
+      data-vis-uuid attributes. If you want the image to react to the selection
+      of a different taxon in a linked control block, you should omit this attribute.`
     }),
     hectads: createRule({
       key: 'hectads',
@@ -979,7 +1057,7 @@
     'species-remarks-block': ['taxonId', 'taxonIdSource'],
     'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
     'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon', 'includeRank'],
-    'species-image': ['taxonId', 'taxonIdSource', 'imageVariant', 'uuid', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense'],
+    'species-image': ['taxonId', 'taxonIdSource', 'uuid', 'imageSpec', 'imageVariant', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense', 'fullImageOnClick', 'slideshow', 'slideshowInterval'],
     'records-table': ['taxonId', 'taxonIdSource', 'control', 'region', 'pageSize', 'tableResponsive'],
     'general-info-block': [],
     'help-block': []
@@ -1818,12 +1896,217 @@ div[data-tanvis-controls="species-selector"] {
   max-width: 100%;
 }
 
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'][data-tanvis-species-image-layout='gallery'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'][data-tanvis-species-image-layout='slideshow'] {
+  display: block;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='item'] {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'][data-tanvis-species-image-layout='slideshow'] [data-tanvis-species-image='item'] {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'] {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: max-content;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'][data-tanvis-species-image-sizing='fixed'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  background: #000;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'] [data-tanvis-species-image-slide] {
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
+  transition: opacity 350ms ease;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image-slide='active'] {
+  opacity: 1;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image-slide='incoming'],
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image-slide='outgoing'] {
+  opacity: 0;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'][data-tanvis-species-image-sizing='fixed'] [data-tanvis-species-image-slide] {
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'][data-tanvis-species-image$='previous'],
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'][data-tanvis-species-image$='next'] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-previous'] {
+  left: 0;
+  transform: translateX(-100%);
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-next'] {
+  right: 0;
+  transform: translateX(100%);
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame']:hover [data-tanvis-species-image^='slideshow-'],
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame']:focus-within [data-tanvis-species-image^='slideshow-'] {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'] svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+@media (hover: none) {
+  .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-previous'],
+  .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-next'] {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'] [data-tanvis-species-image-slide] {
+    transition-duration: 0.01ms;
+  }
+}
+
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'] img {
+  display: block;
   max-width: 100%;
 }
 
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='text'] {
+  margin-top: 0;
   overflow-wrap: break-word;
+}
+
+.tanvis-species-image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.tanvis-species-image-lightbox img {
+  display: block;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.tanvis-species-image-lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1;
+}
+
+.tanvis-species-image-lightbox-controls {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 0.5rem;
+  transform: translateX(-50%);
+}
+
+.tanvis-species-image-lightbox-close,
+.tanvis-species-image-lightbox-zoom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 0.25rem;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  cursor: pointer;
+}
+
+.tanvis-species-image-lightbox-zoom svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.tanvis-species-image-lightbox-close:disabled,
+.tanvis-species-image-lightbox-zoom:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .tanvis-table-header-text {
@@ -12042,12 +12325,20 @@ div[data-tanvis-controls="species-selector"] {
 
   const TAXA_RESOURCE = 'taxa';
   const DEFAULT_PLACEHOLDER_TEXT = 'No species image available.';
+  const SLIDESHOW_CROSSFADE_DURATION = 350;
 
   function createSpeciesImageAdapter() {
     return {
       name: 'species-image',
       render(element, config) {
-        const taxonIdSourceId = config.taxonIdSource || '';
+        ensureSharedStyles();
+        closeImageLightbox(element);
+        clearSpeciesImageSlideshow(element);
+        const imageSpecs = parseImageSpecs(config.imageSpec);
+        const renderConfig = imageSpecs.length > 0
+          ? { ...config, taxonId: imageSpecs[0].taxonId, uuid: imageSpecs[0].uuid }
+          : config;
+        const taxonIdSourceId = renderConfig.taxonIdSource || '';
         const shouldPreserveTaxonIdSourceSubscription = Boolean(
           element.__tanvisTaxonIdSourceCleanup
           && element.__tanvisTaxonIdSourceId === taxonIdSourceId
@@ -12057,7 +12348,7 @@ div[data-tanvis-controls="species-selector"] {
           clearTaxonIdSourceSubscription(element);
         }
 
-        if (config.taxonIdSource && !shouldPreserveTaxonIdSourceSubscription) {
+        if (renderConfig.taxonIdSource && !shouldPreserveTaxonIdSourceSubscription) {
           element.__tanvisTaxonIdSourceCleanup = subscribeToTaxonIdSource(taxonIdSourceId, (speciesId) => {
             if (!speciesId || speciesId === element.dataset.visTaxonid) {
               return;
@@ -12065,7 +12356,7 @@ div[data-tanvis-controls="species-selector"] {
 
             element.dataset.visTaxonid = speciesId;
             createSpeciesImageAdapter().render(element, {
-              ...config,
+              ...renderConfig,
               taxonId: speciesId
             });
           });
@@ -12073,7 +12364,9 @@ div[data-tanvis-controls="species-selector"] {
         }
 
         const status = createVisStatusReporter(element);
-        const taxonIdentifier = resolveTaxonIdentifier(element, config);
+        const taxonIdentifier = imageSpecs.length > 0
+          ? imageSpecs[0].taxonId
+          : resolveTaxonIdentifier(element, renderConfig);
         const content = ensureContentStructure(element);
 
         if (!taxonIdentifier) {
@@ -12086,16 +12379,31 @@ div[data-tanvis-controls="species-selector"] {
         element.__tanvisSpeciesImageLoadId = loadId;
         element.dataset.visTaxonid = taxonIdentifier;
 
-        fetchTaxonMedia({
+        const mediaTaxonIds = imageSpecs.length > 0
+          ? [...new Set(imageSpecs.map((spec) => spec.taxonId))]
+          : [taxonIdentifier];
+        Promise.all(mediaTaxonIds.map((mediaTaxonId) => fetchTaxonMedia({
           apiBase: resolveApiBase(),
-          taxonIdentifier
-        })
-          .then((taxon) => {
+          taxonIdentifier: mediaTaxonId
+        })))
+          .then((taxa) => {
             if (element.__tanvisSpeciesImageLoadId !== loadId) {
               return;
             }
 
-            renderSpeciesImageContent(content, taxon, config);
+            const taxonMediaById = new Map(mediaTaxonIds.map((taxonId, index) => [
+              taxonId,
+              taxa[index]?.taxon_media
+            ]));
+            const displaySpecs = imageSpecs.length > 0
+              ? imageSpecs
+              : [{ taxonId: taxonIdentifier, uuid: renderConfig.uuid }];
+            const images = displaySpecs.flatMap((spec) => (
+              selectDisplayImages(taxonMediaById.get(spec.taxonId), spec.uuid)
+            ));
+            const showGallery = displaySpecs.length > 1
+              || displaySpecs.some((spec) => isAllImagesUuid(spec.uuid));
+            renderSpeciesImageContent(content, images, renderConfig, showGallery);
             status.clear();
           })
           .catch((error) => {
@@ -12107,6 +12415,21 @@ div[data-tanvis-controls="species-selector"] {
           });
       }
     };
+  }
+
+  function parseImageSpecs(value) {
+    const imageSpec = normalizeValue(value);
+    if (!imageSpec) {
+      return [];
+    }
+
+    return imageSpec.split(/\s+/).map((spec) => {
+      const separatorIndex = spec.indexOf(':');
+      return {
+        taxonId: separatorIndex < 0 ? spec : spec.slice(0, separatorIndex),
+        uuid: separatorIndex < 0 ? '' : spec.slice(separatorIndex + 1)
+      };
+    });
   }
 
   function resolveTaxonIdentifier(element, config) {
@@ -12236,29 +12559,459 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderPlaceholder(content) {
     clearElement(content);
+    delete content.dataset.tanvisSpeciesImageLayout;
+    content.style.width = '';
     content.textContent = DEFAULT_PLACEHOLDER_TEXT;
   }
 
-  function renderSpeciesImageContent(content, taxon, config) {
-    const image = selectDisplayImage(taxon?.taxon_media, config?.uuid);
-
-    if (!image) {
+  function renderSpeciesImageContent(content, images, config, showGallery) {
+    if (images.length === 0) {
       renderPlaceholder(content);
       return;
     }
 
-    const { url, width, height } = resolveImageSource(image, config?.imageVariant);
     const doc = content.ownerDocument || document;
 
     clearElement(content);
 
+    if (config?.slideshow && images.length > 1) {
+      renderSpeciesImageSlideshow(content, images, config, doc);
+      return;
+    }
+
+    if (showGallery) {
+      content.dataset.tanvisSpeciesImageLayout = 'gallery';
+      content.style.width = '100%';
+      images.forEach((image) => {
+        const item = doc.createElement('div');
+        item.dataset.tanvisSpeciesImage = 'item';
+        item.style.width = 'auto';
+
+        const { url, width, height } = resolveImageSource(image, config?.imageVariant);
+        const img = doc.createElement('img');
+        img.src = url;
+        img.alt = resolveAltText(image);
+        addImageClickBehavior(img, content.parentElement, image, config);
+        item.style.width = applyImageSizing(img, config, width, height);
+        item.appendChild(wrapImageInFrame(doc, img, config));
+        appendImageText(doc, item, config, image);
+        content.appendChild(item);
+      });
+      return;
+    }
+
+    delete content.dataset.tanvisSpeciesImageLayout;
+    const [image] = images;
+    const { url, width, height } = resolveImageSource(image, config?.imageVariant);
     const img = doc.createElement('img');
     img.src = url;
     img.alt = resolveAltText(image);
+    addImageClickBehavior(img, content.parentElement, image, config);
     content.style.width = applyImageSizing(img, config, width, height);
 
-    content.appendChild(img);
+    content.appendChild(wrapImageInFrame(doc, img, config));
     appendImageText(doc, content, config, image);
+  }
+
+  function renderSpeciesImageSlideshow(content, images, config, doc) {
+    const element = content.parentElement;
+    content.dataset.tanvisSpeciesImageLayout = 'slideshow';
+    content.style.width = '100%';
+
+    const slide = doc.createElement('div');
+    slide.dataset.tanvisSpeciesImage = 'item';
+    slide.setAttribute('aria-live', 'polite');
+
+    const frame = doc.createElement('div');
+    frame.dataset.tanvisSpeciesImage = 'slideshow-frame';
+    if (config?.width && config?.height) {
+      frame.dataset.tanvisSpeciesImageSizing = 'fixed';
+      frame.style.width = `${config.width}px`;
+      frame.style.height = `${config.height}px`;
+    }
+    const previousButton = createSlideshowButton(doc, 'Previous image', 'previous');
+    const nextButton = createSlideshowButton(doc, 'Next image', 'next');
+    frame.append(previousButton, nextButton);
+    slide.appendChild(frame);
+    content.appendChild(slide);
+
+    let currentIndex = 0;
+    let timerId;
+    let transitionTimerId;
+    let activeImage;
+    let pendingImage;
+
+    const setSlideText = (image) => {
+      slide.querySelector('[data-tanvis-species-image="text"]')?.remove();
+      appendImageText(doc, slide, config, image);
+    };
+
+    const finishTransition = () => {
+      if (!pendingImage) {
+        return;
+      }
+
+      clearTimeout(transitionTimerId);
+      transitionTimerId = undefined;
+      activeImage?.remove();
+      activeImage = pendingImage;
+      pendingImage = undefined;
+      activeImage.dataset.tanvisSpeciesImageSlide = 'active';
+      setSlideText(images[currentIndex]);
+    };
+
+    const cancelTransition = () => {
+      clearTimeout(transitionTimerId);
+      transitionTimerId = undefined;
+      pendingImage?.remove();
+      pendingImage = undefined;
+      if (activeImage) {
+        activeImage.dataset.tanvisSpeciesImageSlide = 'active';
+      }
+    };
+
+    const renderSlide = (animate = false) => {
+      const image = images[currentIndex];
+      if (animate && activeImage) {
+        cancelTransition();
+      }
+
+      const { url, width, height } = resolveImageSource(image, config?.imageVariant);
+      const img = doc.createElement('img');
+      img.alt = resolveAltText(image);
+      addImageClickBehavior(img, element, image, config);
+      slide.style.width = applyImageSizing(img, config, width, height);
+
+      if (!animate || !activeImage) {
+        activeImage?.remove();
+        activeImage = img;
+        activeImage.dataset.tanvisSpeciesImageSlide = 'active';
+        frame.insertBefore(activeImage, previousButton);
+        activeImage.src = url;
+        setSlideText(image);
+        return;
+      }
+
+      pendingImage = img;
+      pendingImage.dataset.tanvisSpeciesImageSlide = 'incoming';
+      let transitionStarted = false;
+      const beginTransition = () => {
+        if (pendingImage !== img || !activeImage || transitionStarted) {
+          return;
+        }
+
+        const start = () => {
+          if (pendingImage !== img || !activeImage || transitionStarted) {
+            return;
+          }
+
+          transitionStarted = true;
+          pendingImage.dataset.tanvisSpeciesImageSlide = 'active';
+          activeImage.dataset.tanvisSpeciesImageSlide = 'outgoing';
+          transitionTimerId = setTimeout(finishTransition, SLIDESHOW_CROSSFADE_DURATION);
+        };
+        const view = doc.defaultView;
+        if (typeof view?.requestAnimationFrame === 'function') {
+          view.requestAnimationFrame(start);
+        } else {
+          setTimeout(start, 0);
+        }
+      };
+
+      pendingImage.addEventListener('load', beginTransition, { once: true });
+      pendingImage.addEventListener('error', beginTransition, { once: true });
+      frame.insertBefore(pendingImage, previousButton);
+      pendingImage.src = url;
+      if (pendingImage.complete && pendingImage.naturalWidth > 0) {
+        beginTransition();
+      }
+    };
+
+    const scheduleNext = () => {
+      clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        currentIndex = (currentIndex + 1) % images.length;
+        renderSlide(true);
+        scheduleNext();
+      }, config.slideshowInterval * 1000);
+    };
+
+    const showPrevious = () => {
+      currentIndex = (currentIndex - 1 + images.length) % images.length;
+      renderSlide(true);
+      scheduleNext();
+    };
+
+    const showNext = () => {
+      currentIndex = (currentIndex + 1) % images.length;
+      renderSlide(true);
+      scheduleNext();
+    };
+
+    const cleanup = () => {
+      clearTimeout(timerId);
+      cancelTransition();
+      if (element.__tanvisSpeciesImageSlideshowCleanup === cleanup) {
+        delete element.__tanvisSpeciesImageSlideshowCleanup;
+      }
+    };
+
+    previousButton.addEventListener('click', showPrevious);
+    nextButton.addEventListener('click', showNext);
+    element.__tanvisSpeciesImageSlideshowCleanup = cleanup;
+    renderSlide();
+    scheduleNext();
+  }
+
+  function createSlideshowButton(doc, label, direction) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.dataset.tanvisSpeciesImage = `slideshow-${direction}`;
+    button.setAttribute('aria-label', label);
+    const namespace = 'http://www.w3.org/2000/svg';
+    const icon = doc.createElementNS(namespace, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+    const chevrons = doc.createElementNS(namespace, 'path');
+    chevrons.setAttribute('d', direction === 'previous'
+      ? 'M14 5L7 12L14 19M21 5L14 12L21 19'
+      : 'M10 5L17 12L10 19M3 5L10 12L3 19');
+    icon.appendChild(chevrons);
+    button.appendChild(icon);
+    return button;
+  }
+
+  function wrapImageInFrame(doc, img, config) {
+    if (!config?.width || !config?.height) {
+      return img;
+    }
+
+    const frame = doc.createElement('div');
+    frame.dataset.tanvisSpeciesImage = 'image-frame';
+    frame.style.width = `${config.width}px`;
+    frame.style.height = `${config.height}px`;
+    frame.appendChild(img);
+    return frame;
+  }
+
+  function addImageClickBehavior(img, element, image, config) {
+    if (config?.fullImageOnClick === false) {
+      return;
+    }
+
+    img.style.cursor = 'pointer';
+    img.setAttribute('role', 'button');
+    img.tabIndex = 0;
+    img.setAttribute('aria-label', `Open full-size image${img.alt ? `: ${img.alt}` : ''}`);
+
+    const open = () => openImageLightbox(element, image, img);
+    img.addEventListener('click', open);
+    img.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        open();
+      }
+    });
+  }
+
+  function openImageLightbox(element, image, trigger) {
+    closeImageLightbox(element);
+
+    const doc = element?.ownerDocument || document;
+    const lightbox = doc.createElement('div');
+    lightbox.className = 'tanvis-species-image-lightbox';
+    lightbox.dataset.tanvisSpeciesImageLightbox = '';
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', `Full-size image${trigger.alt ? `: ${trigger.alt}` : ''}`);
+    lightbox.tabIndex = -1;
+
+    const fullImage = doc.createElement('img');
+    fullImage.src = image.url;
+    fullImage.alt = resolveAltText(image);
+    fullImage.draggable = false;
+    fullImage.style.transformOrigin = 'center';
+    fullImage.style.touchAction = 'none';
+
+    const closeButton = doc.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'tanvis-species-image-lightbox-close';
+    closeButton.setAttribute('aria-label', 'Close full-size image');
+    closeButton.textContent = 'Close';
+
+    const controls = doc.createElement('div');
+    controls.className = 'tanvis-species-image-lightbox-controls';
+    const zoomOutButton = createZoomButton(doc, 'Zoom out', false);
+    const zoomInButton = createZoomButton(doc, 'Zoom in', true);
+    controls.append(zoomOutButton, zoomInButton);
+    lightbox.append(fullImage, controls, closeButton);
+
+    const minimumScale = 1;
+    const maximumScale = 4;
+    const zoomFactor = 1.25;
+    let scale = minimumScale;
+    let translateX = 0;
+    let translateY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    const applyTransform = () => {
+      fullImage.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+
+      if (scale === minimumScale) {
+        translateX = 0;
+        translateY = 0;
+      } else {
+        const bounds = fullImage.getBoundingClientRect();
+        const baseWidth = bounds.width / scale;
+        const baseHeight = bounds.height / scale;
+        const style = doc.defaultView?.getComputedStyle(lightbox);
+        const paddingX = (parseFloat(style?.paddingLeft) || 0) + (parseFloat(style?.paddingRight) || 0);
+        const paddingY = (parseFloat(style?.paddingTop) || 0) + (parseFloat(style?.paddingBottom) || 0);
+        const availableWidth = Math.max(0, lightbox.clientWidth - paddingX);
+        const availableHeight = Math.max(0, lightbox.clientHeight - paddingY);
+        const maxX = Math.max(0, (baseWidth * scale - availableWidth) / 2);
+        const maxY = Math.max(0, (baseHeight * scale - availableHeight) / 2);
+        translateX = Math.max(-maxX, Math.min(maxX, translateX));
+        translateY = Math.max(-maxY, Math.min(maxY, translateY));
+      }
+
+      fullImage.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+      fullImage.style.cursor = isDragging ? 'grabbing' : scale > minimumScale ? 'grab' : 'pointer';
+      zoomOutButton.disabled = scale <= minimumScale;
+      zoomInButton.disabled = scale >= maximumScale;
+    };
+
+    const zoomIn = () => {
+      scale = Math.min(maximumScale, scale * zoomFactor);
+      applyTransform();
+    };
+    const zoomOut = () => {
+      scale = Math.max(minimumScale, scale / zoomFactor);
+      applyTransform();
+    };
+    const onPointerDown = (event) => {
+      if (scale <= minimumScale || event.button !== 0) {
+        return;
+      }
+
+      isDragging = true;
+      dragStartX = event.clientX - translateX;
+      dragStartY = event.clientY - translateY;
+      fullImage.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+      applyTransform();
+    };
+    const onPointerMove = (event) => {
+      if (!isDragging) {
+        return;
+      }
+
+      translateX = event.clientX - dragStartX;
+      translateY = event.clientY - dragStartY;
+      applyTransform();
+    };
+    const onPointerUp = () => {
+      isDragging = false;
+      applyTransform();
+    };
+
+    const close = () => {
+      doc.removeEventListener('keydown', onKeyDown);
+      lightbox.removeEventListener('click', onLightboxClick);
+      fullImage.removeEventListener('pointerdown', onPointerDown);
+      fullImage.removeEventListener('pointermove', onPointerMove);
+      fullImage.removeEventListener('pointerup', onPointerUp);
+      fullImage.removeEventListener('pointercancel', onPointerUp);
+      lightbox.remove();
+      if (element.__tanvisSpeciesImageLightboxCleanup === close) {
+        delete element.__tanvisSpeciesImageLightboxCleanup;
+      }
+      if (trigger.isConnected) {
+        trigger.focus();
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        close();
+      }
+    };
+    const onLightboxClick = (event) => {
+      if (event.target === lightbox) {
+        close();
+      }
+    };
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', zoomIn);
+    zoomOutButton.addEventListener('click', zoomOut);
+    fullImage.addEventListener('pointerdown', onPointerDown);
+    fullImage.addEventListener('pointermove', onPointerMove);
+    fullImage.addEventListener('pointerup', onPointerUp);
+    fullImage.addEventListener('pointercancel', onPointerUp);
+    lightbox.addEventListener('click', onLightboxClick);
+    doc.addEventListener('keydown', onKeyDown);
+    doc.body.appendChild(lightbox);
+    element.__tanvisSpeciesImageLightboxCleanup = close;
+    applyTransform();
+    closeButton.focus();
+  }
+
+  function createZoomButton(doc, label, zoomIn) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'tanvis-species-image-lightbox-zoom';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+
+    const namespace = 'http://www.w3.org/2000/svg';
+    const icon = doc.createElementNS(namespace, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+    const circle = doc.createElementNS(namespace, 'circle');
+    circle.setAttribute('cx', '10');
+    circle.setAttribute('cy', '10');
+    circle.setAttribute('r', '6');
+    const handle = doc.createElementNS(namespace, 'line');
+    handle.setAttribute('x1', '14.5');
+    handle.setAttribute('y1', '14.5');
+    handle.setAttribute('x2', '20');
+    handle.setAttribute('y2', '20');
+    const horizontal = doc.createElementNS(namespace, 'line');
+    horizontal.setAttribute('x1', '7');
+    horizontal.setAttribute('y1', '10');
+    horizontal.setAttribute('x2', '13');
+    horizontal.setAttribute('y2', '10');
+    icon.append(circle, handle, horizontal);
+
+    if (zoomIn) {
+      const vertical = doc.createElementNS(namespace, 'line');
+      vertical.setAttribute('x1', '10');
+      vertical.setAttribute('y1', '7');
+      vertical.setAttribute('x2', '10');
+      vertical.setAttribute('y2', '13');
+      icon.appendChild(vertical);
+    }
+
+    button.appendChild(icon);
+    return button;
+  }
+
+  function closeImageLightbox(element) {
+    const cleanup = element?.__tanvisSpeciesImageLightboxCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
+  }
+
+  function clearSpeciesImageSlideshow(element) {
+    const cleanup = element?.__tanvisSpeciesImageSlideshowCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
   }
 
   function appendImageText(doc, content, config, image) {
@@ -12301,34 +13054,43 @@ div[data-tanvis-controls="species-selector"] {
     content.appendChild(textLine);
   }
 
-
-  function selectDisplayImage(taxonMedia, uuid) {
+  function selectDisplayImages(taxonMedia, uuid) {
     const images = (Array.isArray(taxonMedia) ? taxonMedia : [])
       .filter((media) => typeof media?.mime_type === 'string' && media.mime_type.startsWith('image/'));
 
     if (images.length === 0) {
-      return null;
+      return [];
     }
 
     const normalizedUuid = normalizeValue(uuid);
+    if (isAllImagesUuid(normalizedUuid)) {
+      return images;
+    }
+
     if (normalizedUuid) {
       // When a specific uuid is requested, ignore is_primary/sort_order entirely.
-      return images.find((media) => media.uuid === normalizedUuid) || null;
+      const selectedImage = images.find((media) => media.uuid === normalizedUuid);
+      return selectedImage ? [selectedImage] : [];
     }
 
     if (images.length === 1) {
-      return images[0];
+      return images;
     }
 
     const primaryImage = images.find((media) => media.is_primary === true);
     if (primaryImage) {
-      return primaryImage;
+      return [primaryImage];
     }
 
     const sortOrderOf = (media) => (typeof media.sort_order === 'number' ? media.sort_order : Infinity);
     const lowestSortOrder = Math.min(...images.map(sortOrderOf));
 
-    return images.find((media) => sortOrderOf(media) === lowestSortOrder);
+    const selectedImage = images.find((media) => sortOrderOf(media) === lowestSortOrder);
+    return selectedImage ? [selectedImage] : [];
+  }
+
+  function isAllImagesUuid(uuid) {
+    return normalizeValue(uuid).toLowerCase() === 'all';
   }
 
   function resolveImageSource(image, imageVariant) {
@@ -12347,13 +13109,17 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   function applyImageSizing(img, config, intrinsicWidth, intrinsicHeight) {
+    const width = config?.width;
+    const height = config?.height;
+
+    if (width && height) {
+      return `${width}px`;
+    }
+
     if (config?.expand) {
       img.style.width = '100%';
       return '100%';
     }
-
-    const width = config?.width;
-    const height = config?.height;
 
     if (width && !height) {
       img.width = width;

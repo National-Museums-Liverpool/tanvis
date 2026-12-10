@@ -133,6 +133,33 @@ function parseAndValidateString (value, dataset, config, element, rule) {
   return ret;
 }
 
+function parseAndValidateImageSpec(value, dataset, config, element, rule) {
+  const ret = {value: undefined, error: undefined, message: undefined};
+  const rm = requiredButMissing(value, dataset, config, element, rule);
+  if (rm) return rm;
+
+  if (typeof value === 'undefined' || value === null || value === '') {
+    ret.value = rule.defaultValue;
+    return ret;
+  }
+
+  const imageSpec = typeof value === 'string' ? value.trim() : '';
+  if (!imageSpec) {
+    ret.value = rule.defaultValue;
+    return ret;
+  }
+
+  const imageSpecs = imageSpec.split(/\s+/);
+  if (!imageSpecs.every((spec) => /^[^:\s]+(?::[^:\s]+)?$/.test(spec))) {
+    ret.error = true;
+    ret.message = infoString(value, rule);
+    return ret;
+  }
+
+  ret.value = imageSpecs.join(' ');
+  return ret;
+}
+
 function parseAndValidateSet(value, dataset, config, element, rule) {
   const ret = {value: undefined, error: undefined, message: undefined};
 
@@ -168,6 +195,26 @@ function parseAndValidatePositiveInteger(value, dataset, config, element, rule) 
     ret.value = rule.defaultValue;
   } else {
     // Validate that the value is a positive integer
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      ret.error = true;
+      ret.message = infoString(value, rule);
+      return ret;
+    }
+    ret.value = parsed;
+  }
+
+  return ret;
+}
+
+function parseAndValidatePositiveNumber(value, dataset, config, element, rule) {
+  const ret = {value: undefined, error: undefined, message: undefined};
+  const rm = requiredButMissing(value, dataset, config, element, rule);
+  if (rm) return rm;
+
+  if (typeof(value) === 'undefined' || value === null || value === '') {
+    ret.value = rule.defaultValue;
+  } else {
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed <= 0) {
       ret.error = true;
@@ -384,6 +431,27 @@ const RULES = {
     defaultValue: true,
     info: `Whether to show the license, if available, for the species image.`
   }),
+  fullImageOnClick: createRule({
+    key: 'fullImageOnClick',
+    datasetName: 'visFullImageOnClick',
+    parseAndValidate: parseAndValidateBoolean,
+    defaultValue: true,
+    info: `Whether clicking a species image opens its original image in a screen-fitted lightbox.`
+  }),
+  slideshow: createRule({
+    key: 'slideshow',
+    datasetName: 'visSlideshow',
+    parseAndValidate: parseAndValidateBoolean,
+    defaultValue: false,
+    info: `Whether multiple species images should be shown as an automatically advancing slideshow.`
+  }),
+  slideshowInterval: createRule({
+    key: 'slideshowInterval',
+    datasetName: 'visSlideshowInterval',
+    parseAndValidate: parseAndValidatePositiveNumber,
+    defaultValue: 5,
+    info: `The number of seconds between automatic slideshow advances. Must be a positive number.`
+  }),
   fontSize: createRule({
     key: 'fontSize',
     datasetName: 'visFontSize',
@@ -597,6 +665,16 @@ const RULES = {
     defaultValue: '',
     info: `The specific UUID of a specific image to display (get this from TanHub). This is a string value. Note that when
       this is specified, the sort order and 'is_primary' flags will be ignored.`
+  }),
+  imageSpec: createRule({
+    key: 'imageSpec',
+    datasetName: 'visImageSpec',
+    parseAndValidate: parseAndValidateImageSpec,
+    defaultValue: '',
+    info: `One or more space-separated taxon identifiers and optional image UUIDs in the form 'taxonid[:uuid]'.
+      UUIDs specified here will always take precedence over other values indicated in the data-vis-taxonid and
+      data-vis-uuid attributes. If you want the image to react to the selection
+      of a different taxon in a linked control block, you should omit this attribute.`
   }),
   hectads: createRule({
     key: 'hectads',
@@ -875,7 +953,7 @@ const VIS_TYPE_RULE_SETS = {
   'species-remarks-block': ['taxonId', 'taxonIdSource'],
   'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
   'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon', 'includeRank'],
-  'species-image': ['taxonId', 'taxonIdSource', 'imageVariant', 'uuid', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense'],
+  'species-image': ['taxonId', 'taxonIdSource', 'uuid', 'imageSpec', 'imageVariant', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense', 'fullImageOnClick', 'slideshow', 'slideshowInterval'],
   'records-table': ['taxonId', 'taxonIdSource', 'control', 'region', 'pageSize', 'tableResponsive'],
   'general-info-block': [],
   'help-block': []

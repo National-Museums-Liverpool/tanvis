@@ -426,12 +426,217 @@ div[data-tanvis-controls="species-selector"] {
   max-width: 100%;
 }
 
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'][data-tanvis-species-image-layout='gallery'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'][data-tanvis-species-image-layout='slideshow'] {
+  display: block;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='item'] {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'][data-tanvis-species-image-layout='slideshow'] [data-tanvis-species-image='item'] {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'] {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: max-content;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'][data-tanvis-species-image-sizing='fixed'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  background: #000;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'] [data-tanvis-species-image-slide] {
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
+  transition: opacity 350ms ease;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image-slide='active'] {
+  opacity: 1;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image-slide='incoming'],
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image-slide='outgoing'] {
+  opacity: 0;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'][data-tanvis-species-image-sizing='fixed'] [data-tanvis-species-image-slide] {
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'][data-tanvis-species-image$='previous'],
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'][data-tanvis-species-image$='next'] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-previous'] {
+  left: 0;
+  transform: translateX(-100%);
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-next'] {
+  right: 0;
+  transform: translateX(100%);
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame']:hover [data-tanvis-species-image^='slideshow-'],
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame']:focus-within [data-tanvis-species-image^='slideshow-'] {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'] svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+@media (hover: none) {
+  .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-previous'],
+  .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-next'] {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame'] [data-tanvis-species-image-slide] {
+    transition-duration: 0.01ms;
+  }
+}
+
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='content'] img {
+  display: block;
   max-width: 100%;
 }
 
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='text'] {
+  margin-top: 0;
   overflow-wrap: break-word;
+}
+
+.tanvis-species-image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.tanvis-species-image-lightbox img {
+  display: block;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.tanvis-species-image-lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1;
+}
+
+.tanvis-species-image-lightbox-controls {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 0.5rem;
+  transform: translateX(-50%);
+}
+
+.tanvis-species-image-lightbox-close,
+.tanvis-species-image-lightbox-zoom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 0.25rem;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  cursor: pointer;
+}
+
+.tanvis-species-image-lightbox-zoom svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.tanvis-species-image-lightbox-close:disabled,
+.tanvis-species-image-lightbox-zoom:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .tanvis-table-header-text {

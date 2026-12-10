@@ -74,13 +74,19 @@ describe('getVisAttributeSchema', () => {
     ).error).toBe(true);
   });
 
-  it('exposes taxonId, taxonIdSource, imageVariant, expand, width and height for species-image', () => {
+  it('exposes image selection, slideshow, and sizing options for species-image', () => {
     const schema = getVisAttributeSchema('species-image');
 
     expect(schema.rules.map((rule) => rule.key)).toEqual(
-      expect.arrayContaining(['taxonId', 'taxonIdSource', 'imageVariant', 'expand', 'width', 'height'])
+      expect.arrayContaining([
+        'taxonId', 'taxonIdSource', 'imageSpec', 'imageVariant',
+        'fullImageOnClick', 'slideshow', 'slideshowInterval', 'expand', 'width', 'height'
+      ])
     );
     expect(schema.rules.find((rule) => rule.key === 'imageVariant')).toMatchObject({ defaultValue: 'none' });
+    expect(schema.rules.find((rule) => rule.key === 'fullImageOnClick')).toMatchObject({ defaultValue: true });
+    expect(schema.rules.find((rule) => rule.key === 'slideshow')).toMatchObject({ defaultValue: false });
+    expect(schema.rules.find((rule) => rule.key === 'slideshowInterval')).toMatchObject({ defaultValue: 5 });
     expect(schema.rules.find((rule) => rule.key === 'expand')).toMatchObject({ defaultValue: false });
     expect(schema.rules.find((rule) => rule.key === 'control')).toBeUndefined();
     expect(schema.rules.find((rule) => rule.key === 'region')).toBeUndefined();

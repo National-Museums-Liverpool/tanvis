@@ -349,6 +349,44 @@ describe('parseOptions', () => {
     });
   });
 
+  it('reads data-vis-image-spec for species-image', () => {
+    const element = document.createElement('div');
+    element.dataset.visType = 'species-image';
+    element.dataset.visImageSpec = 'NBNORG0000008994:sample-image-uuid NBNORG0000008995';
+
+    expect(parseOptions(element)).toMatchObject({
+      type: 'species-image',
+      imageSpec: 'NBNORG0000008994:sample-image-uuid NBNORG0000008995'
+    });
+  });
+
+  it('defaults full-image-on-click to true and accepts false for species-image', () => {
+    const element = document.createElement('div');
+    element.dataset.visType = 'species-image';
+
+    expect(parseOptions(element).fullImageOnClick).toBe(true);
+
+    element.dataset.visFullImageOnClick = 'false';
+    expect(parseOptions(element).fullImageOnClick).toBe(false);
+  });
+
+  it('defaults slideshow off and uses a five-second interval', () => {
+    const element = document.createElement('div');
+    element.dataset.visType = 'species-image';
+
+    expect(parseOptions(element)).toMatchObject({
+      slideshow: false,
+      slideshowInterval: 5
+    });
+
+    element.dataset.visSlideshow = 'true';
+    element.dataset.visSlideshowInterval = '2.5';
+    expect(parseOptions(element)).toMatchObject({
+      slideshow: true,
+      slideshowInterval: 2.5
+    });
+  });
+
   it('defaults grid-stats-map mapType to static when data-vis-map-type is absent', () => {
     const element = document.createElement('div');
     element.dataset.visType = 'grid-stats-map';
