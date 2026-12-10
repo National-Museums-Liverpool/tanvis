@@ -275,7 +275,8 @@ const SHARED_STYLES = `
   }
 }
 
-.tanvis-map-download-button {
+.tanvis-map-download-button,
+.tanvis-table-download-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -288,12 +289,18 @@ const SHARED_STYLES = `
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
-.tanvis-map-download-button:hover {
+.tanvis-table-download-button {
+  margin-top: 0.75rem;
+}
+
+.tanvis-map-download-button:hover,
+.tanvis-table-download-button:hover {
   border-color: #6b7280;
   background: #f1f5f9;
 }
 
-.tanvis-map-download-button:focus-visible {
+.tanvis-map-download-button:focus-visible,
+.tanvis-table-download-button:focus-visible {
   outline: 0;
   border-color: #6b7280;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);

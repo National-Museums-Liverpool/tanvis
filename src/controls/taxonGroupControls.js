@@ -38,8 +38,19 @@ export function createTaxonGroupControls({
     selectedOrderScientificName: '',
     selectedFamilyScientificName: ''
   };
+  let higherTaxonChangeBatch = null;
+  let groupOptionsLoaded = !showSelector;
 
   syncRootDataset();
+
+  if (showOrder || showFamily || (showSelector && state.selectedValue)) {
+    startHigherTaxonChangeBatch({
+      orderPending: showOrder,
+      familyPending: showFamily,
+      groupPending: !groupOptionsLoaded
+    });
+    higherTaxonChangeBatch.changed = Boolean(state.selectedValue);
+  }
 
   let selectField = null;
   let select = null;
@@ -60,11 +71,17 @@ export function createTaxonGroupControls({
       state.selectedOrderScientificName = '';
       state.selectedFamilyScientificName = '';
       syncRootDataset();
-      publishTaxonGroupChange();
+      const batch = startHigherTaxonChangeBatch({
+        orderPending: showOrder,
+        familyPending: showFamily,
+        groupPending: !groupOptionsLoaded
+      });
+      batch.changed = true;
       orderControls?.clearSelection();
       familyControls?.clearSelection();
       orderControls?.reload();
       familyControls?.reload();
+      publishHigherTaxonChangeWhenReady(batch);
     });
 
     selectField.appendChild(select);
@@ -80,12 +97,21 @@ export function createTaxonGroupControls({
       state,
       rank: 'order',
       allLabel: 'All orders',
-      onSelectionChange: (scientificName) => {
+      onLoadComplete: () => onTaxonRankLoadComplete('order'),
+      onSelectionChange: (scientificName, { automatic = false } = {}) => {
+        const batch = automatic
+          ? getOrStartHigherTaxonChangeBatch({ orderPending: true })
+          : getOrStartHigherTaxonChangeBatch({ familyPending: showFamily });
+        batch.changed = true;
         state.selectedOrderScientificName = scientificName;
         state.selectedFamilyScientificName = '';
         syncRootDataset();
         familyControls?.clearSelection();
-        familyControls?.reload();
+        if (showFamily) {
+          batch.familyPending = true;
+          familyControls?.reload();
+        }
+        publishHigherTaxonChangeWhenReady(batch);
       }
     });
   }
@@ -100,9 +126,18 @@ export function createTaxonGroupControls({
       rank: 'family',
       allLabel: 'All families',
       getOrderScientificName: () => state.selectedOrderScientificName,
-      onSelectionChange: (scientificName) => {
+      onLoadComplete: () => onTaxonRankLoadComplete('family'),
+      onSelectionChange: (scientificName, { automatic = false } = {}) => {
+        const batch = automatic
+          ? getOrStartHigherTaxonChangeBatch({ familyPending: true })
+          : getOrStartHigherTaxonChangeBatch();
+        if (automatic) {
+          batch.familyPending = true;
+        }
+        batch.changed = true;
         state.selectedFamilyScientificName = scientificName;
         syncRootDataset();
+        publishHigherTaxonChangeWhenReady(batch);
       }
     });
   }
@@ -134,9 +169,11 @@ export function createTaxonGroupControls({
         }
 
         state.groups = groups;
+        groupOptionsLoaded = true;
         status.clear();
         select.disabled = false;
         renderOptions();
+        onTaxonGroupOptionsLoaded();
       })
       .catch((error) => {
         if (!isCurrentLoad()) {
@@ -145,6 +182,7 @@ export function createTaxonGroupControls({
 
         const groupChanged = state.selectedValue !== '';
         state.groups = [];
+        groupOptionsLoaded = true;
         state.selectedValue = '';
         status.showError(`${normalizeErrorMessage(error, 'Unable to load taxon groups')}. Showing All groups only.`);
         select.disabled = false;
@@ -153,11 +191,18 @@ export function createTaxonGroupControls({
           state.selectedOrderScientificName = '';
           state.selectedFamilyScientificName = '';
           syncRootDataset();
+          const batch = startHigherTaxonChangeBatch({
+            orderPending: showOrder,
+            familyPending: showFamily
+          });
+          batch.changed = true;
           orderControls?.clearSelection();
           familyControls?.clearSelection();
           orderControls?.reload();
           familyControls?.reload();
+          publishHigherTaxonChangeWhenReady(batch);
         }
+        onTaxonGroupOptionsLoaded();
       });
   }
 
@@ -182,12 +227,7 @@ export function createTaxonGroupControls({
       ? state.groups.filter((group) => typeof group?.friendly === 'string' && group.friendly.trim())
       : state.groups;
     const groupOptions = visibleGroups.map((group) => {
-      const parsedNames = parseTaxonGroupDisplayNames(group);
-      const displayName = state.labelMode === 'vernacular'
-        ? (parsedNames.vernacularName || parsedNames.scientificName || group.external_key)
-        : (parsedNames.scientificName || parsedNames.vernacularName || group.external_key);
-
-      return { group, displayName };
+      return { group, displayName: getTaxonGroupDisplayName(group, state.labelMode) };
     });
 
     if (state.labelMode === 'vernacular') {
@@ -213,11 +253,17 @@ export function createTaxonGroupControls({
       state.selectedOrderScientificName = '';
       state.selectedFamilyScientificName = '';
       syncRootDataset();
+      const batch = startHigherTaxonChangeBatch({
+        orderPending: showOrder,
+        familyPending: showFamily,
+        groupPending: !groupOptionsLoaded
+      });
+      batch.changed = true;
       orderControls?.clearSelection();
       familyControls?.clearSelection();
       orderControls?.reload();
       familyControls?.reload();
-      publishTaxonGroupChange();
+      publishHigherTaxonChangeWhenReady(batch);
     }
   }
 
@@ -232,17 +278,84 @@ export function createTaxonGroupControls({
     rootElement.dataset.visTaxonGroupNameMode = state.labelMode;
     rootElement.dataset.visTaxonOrder = state.selectedOrderScientificName;
     rootElement.dataset.visTaxonFamily = state.selectedFamilyScientificName;
+    rootElement.dataset.visTaxonGroupName = getSelectedTaxonGroupDisplayName();
   }
 
-  function publishTaxonGroupChange() {
+  function publishHigherTaxonChange() {
     if (!rootElement?.id) {
       return;
     }
 
     publishControlEvent(rootElement.id, {
-      type: 'taxon-group-change',
-      taxonGroup: state.selectedValue
+      type: 'higher-taxon-change',
+      taxonGroup: state.selectedValue,
+      taxonOrder: state.selectedOrderScientificName,
+      taxonFamily: state.selectedFamilyScientificName,
+      taxonGroupName: getSelectedTaxonGroupDisplayName()
     });
+  }
+
+  function startHigherTaxonChangeBatch({
+    orderPending = false,
+    familyPending = false,
+    groupPending = false
+  } = {}) {
+    higherTaxonChangeBatch = {
+      orderPending,
+      familyPending,
+      groupPending,
+      published: false,
+      changed: false
+    };
+    return higherTaxonChangeBatch;
+  }
+
+  function getOrStartHigherTaxonChangeBatch(pendingRanks) {
+    if (!higherTaxonChangeBatch || higherTaxonChangeBatch.published) {
+      return startHigherTaxonChangeBatch(pendingRanks);
+    }
+
+    return higherTaxonChangeBatch;
+  }
+
+  function publishHigherTaxonChangeWhenReady(batch) {
+    if (batch !== higherTaxonChangeBatch
+      || batch.published
+      || batch.orderPending
+      || batch.familyPending
+      || batch.groupPending) {
+      return;
+    }
+
+    batch.published = true;
+    if (batch.changed) {
+      publishHigherTaxonChange();
+    }
+  }
+
+  function onTaxonRankLoadComplete(rank) {
+    if (!higherTaxonChangeBatch || higherTaxonChangeBatch.published) {
+      return;
+    }
+
+    higherTaxonChangeBatch[`${rank}Pending`] = false;
+    publishHigherTaxonChangeWhenReady(higherTaxonChangeBatch);
+  }
+
+  function onTaxonGroupOptionsLoaded() {
+    if (!higherTaxonChangeBatch || higherTaxonChangeBatch.published) {
+      return;
+    }
+
+    higherTaxonChangeBatch.groupPending = false;
+    publishHigherTaxonChangeWhenReady(higherTaxonChangeBatch);
+  }
+
+  function getSelectedTaxonGroupDisplayName() {
+    const selectedGroup = state.groups.find((group) => group?.external_key === state.selectedValue);
+    return selectedGroup
+      ? getTaxonGroupDisplayName(selectedGroup, state.labelMode)
+      : '';
   }
 
   function publishLanguageChange() {
@@ -265,6 +378,13 @@ export function createTaxonGroupControls({
   }
 }
 
+function getTaxonGroupDisplayName(group, labelMode) {
+  const parsedNames = parseTaxonGroupDisplayNames(group);
+  return labelMode === 'vernacular'
+    ? (parsedNames.vernacularName || parsedNames.scientificName || group.external_key)
+    : (parsedNames.scientificName || parsedNames.vernacularName || group.external_key);
+}
+
 function createTaxonRankControls({
   rootElement,
   apiBase,
@@ -274,6 +394,7 @@ function createTaxonRankControls({
   rank,
   allLabel,
   onSelectionChange,
+  onLoadComplete,
   getOrderScientificName
 }) {
   const pluralRank = rank === 'family' ? 'families' : `${rank}s`;
@@ -295,7 +416,7 @@ function createTaxonRankControls({
     const selectedScientificName = select.value
       ? normalizeScientificName(select.selectedOptions[0]?.textContent)
       : '';
-    onSelectionChange?.(selectedScientificName);
+    onSelectionChange?.(selectedScientificName, { automatic: false });
   });
 
   const status = createVisStatusReporter(field);
@@ -324,8 +445,14 @@ function createTaxonRankControls({
     }
 
     select.value = selectedValue;
-    if (selectedValue && !select.value) {
-      onSelectionChange?.('');
+    if (select.options.length === 2) {
+      const onlyOption = select.options[1];
+      if (select.value !== onlyOption.value) {
+        select.value = onlyOption.value;
+        onSelectionChange?.(normalizeScientificName(onlyOption.textContent), { automatic: true });
+      }
+    } else if (selectedValue && !select.value) {
+      onSelectionChange?.('', { automatic: true });
     }
   };
 
@@ -352,6 +479,7 @@ function createTaxonRankControls({
         status.clear();
         select.disabled = false;
         renderOptions();
+        onLoadComplete?.();
       })
       .catch((error) => {
         if (!isCurrentLoad() || requestToken !== currentRequestToken) {
@@ -362,6 +490,7 @@ function createTaxonRankControls({
         status.showError(`${normalizeErrorMessage(error, `Unable to load ${pluralRank}`)}. Showing ${allLabel} only.`);
         select.disabled = false;
         renderOptions();
+        onLoadComplete?.();
       });
   };
 

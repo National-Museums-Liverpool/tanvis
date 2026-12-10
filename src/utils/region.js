@@ -67,7 +67,7 @@ export function getRegionApiIdentifier(value) {
 export function formatRegionLabel(value) {
   const normalized = normalizeRegionContractValue(value);
   if (normalized === '') {
-    return 'all VCs';
+    return 'all regions';
   }
 
   if (typeof normalized === 'number') {

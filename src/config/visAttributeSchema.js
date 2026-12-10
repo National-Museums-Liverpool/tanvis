@@ -8,6 +8,7 @@ const KNOWN_VIS_TYPES = [
   'new-species-table',
   'increasing-species-table',
   'species-absent-table',
+  'taxonomy-checklist-table',
   'records-table',
   'grid-stats-map',
   'temporal-year-chart',
@@ -413,6 +414,20 @@ const RULES = {
     exampleValue: 'NHMSYS0000080071',
     info: `The taxon group ID to filter the data by or initialise the control block.`
   }),
+  orderName: createRule({
+    key: 'orderName',
+    datasetName: 'visOrderName',
+    parseAndValidate: parseAndValidateString,
+    exampleValue: 'Lepidoptera',
+    info: `The order name to filter the data by or initialise the control block.`
+  }),
+  familyName: createRule({
+    key: 'familyName',
+    datasetName: 'visFamilyName',
+    parseAndValidate: parseAndValidateString,
+    exampleValue: 'Nymphalidae',
+    info: `The family name to filter the data by or initialise the control block.`
+  }),
   language: createRule({
     key: 'language',
     datasetName: 'visLanguage',
@@ -671,6 +686,13 @@ const RULES = {
     defaultValue: 15,
     info: `The number of records to display per page in table visualisations. Must be a positive integer.`
   }),
+  taxonomyChecklistPageSize: createRule({
+    key: 'pageSize',
+    datasetName: 'visPageSize',
+    parseAndValidate: parseAndValidatePositiveInteger,
+    defaultValue: 50,
+    info: `The number of taxa to display per page in the taxonomy checklist table. Must be a positive integer.`
+  }),
   year: createRule({
     key: 'year',
     datasetName: 'visYear',
@@ -837,6 +859,7 @@ const VIS_TYPE_RULE_SETS = {
   'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'increasing-species-table': ['topN', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'species-absent-table': ['year', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
+  'taxonomy-checklist-table': ['region', 'groupId', 'orderName', 'familyName', 'control', 'downloadButton', 'taxonomyChecklistPageSize', 'tableResponsive'],
   'species-name-block': ['taxonId', 'taxonIdSource', 'primaryName', 'secondaryName', 'authority'],
   'species-remarks-block': ['taxonId', 'taxonIdSource'],
   'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
@@ -885,6 +908,9 @@ const VIS_TYPE_DESCRIPTIONS = {
     region either directly or via a linked control block. This table can also be linked to a species map 
     visualisation (via the data-vis-taxon-id-source attribute) so that it responds to the user clicking on
     a tetrad dot in the map. When that happens, the table will update to show records for the selected tetrad. `,
+  'taxonomy-checklist-table': `A table showing all species with occurrences for a taxon group, order or family and optional geographic region.
+    At least one of group ID, order name or family name must be specified. If several are provided, family takes priority over order, which takes priority over group.
+    These values can be specified directly or via a linked control block, whose selections take priority.`,
   'species-name-block': `A block visualisation showing the name of a species. Some default
     styling is applied to the name, but it can be overridden with CSS. The block can show either
     the scientific name or the vernacular name first, and can optionally show the other name in parentheses.

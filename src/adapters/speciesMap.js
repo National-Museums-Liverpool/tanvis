@@ -116,24 +116,20 @@ export function createSpeciesMapAdapter() {
       if (renderConfig.control) {
         if (!shouldPreserveControlSubscription) {
           const controlBusCleanup = subscribeToControl(renderConfig.control, (event) => {
-            if (!event || (event.type !== 'region-change' && event.type !== 'taxon-group-change')) {
+            if (!event || event.type !== 'region-change') {
               return;
             }
 
             const nextRegion = getEffectiveRegion(renderConfig);
-            const nextTaxonGroupExternalKey = getEffectiveTaxonGroup(renderConfig);
             const currentRegion = normalizeRegionContractValue(element.dataset.visRegion);
-            const currentTaxonGroup = element.dataset.visTaxonGroup || '';
 
-            if (nextRegion === currentRegion && nextTaxonGroupExternalKey === currentTaxonGroup) {
+            if (nextRegion === currentRegion) {
               return;
             }
 
             element.dataset.visRegion = nextRegion;
-            element.dataset.visTaxonGroup = nextTaxonGroupExternalKey;
             logSpeciesMapDebug('control:region-change', {
               region: nextRegion,
-              taxonGroup: nextTaxonGroupExternalKey,
               control: renderConfig.control || ''
             });
             createSpeciesMapAdapter().render(element, {

@@ -72,6 +72,7 @@ Tanvis registers the following renderer types. Add an element with class `tanvis
 | `new-species-table` | Species recorded for the first time within a date range. |
 | `increasing-species-table` | Top species by frequency trend. |
 | `species-absent-table` | Species not recorded since a given year. |
+| `taxonomy-checklist-table` | All species with occurrences for a taxon group, order or family, optionally filtered by region. |
 | `records-table` | Occurrence records for a taxon (and optionally a given tetrad). |
 | `species-name-block` | Scientific and/or vernacular names of a taxon. |
 | `species-remarks-block` | Displays the remarks for a taxon that are stored in TabHub. |
@@ -86,7 +87,7 @@ The authoritative list of attributes, defaults and descriptions for each rendere
 
 - **API base**: all renderers use `window.Tanvis.config.apiBase` if set, otherwise `https://tanhub.northwestinvertebrates.org.uk/api/v1`.
 - **Region**: `data-vis-region` accepts `vc-58`, `vc-59`, `vc-60`, `vc-all`, `gmlrc`, `lern`, `mb` or `record` (default `vc-all`). The four named TanHub regions are normalized to uppercase in API requests.
-- **Control block**: `data-vis-control="<id>"` subscribes a visualisation to a `control-block` element with that id. The control block's current selection takes precedence over the visualisation's own `data-vis-region`, `data-vis-groupid` and `data-vis-language`, both initially and on later changes. Controls communicate with `region-change`, `taxon-group-change` and `language-change` events.
+- **Control block**: `data-vis-control="<id>"` subscribes a visualisation to a `control-block` element with that id. The control block's current selection takes precedence over the visualisation's own `data-vis-region`, `data-vis-groupid` and `data-vis-language`, both initially and on later changes. Controls communicate with `region-change`, `higher-taxon-change` and `language-change` events. `higher-taxon-change` includes the selected `taxonGroup`, `taxonOrder`, `taxonFamily` and displayed `taxonGroupName` values and is emitted once after an order/family selection cascade settles, including automatic single-option selections.
 - **Taxon source**: `data-vis-taxon-id-source="<id>"` subscribes a taxon-based visualisation to `taxon-identified` events (`detail.speciesId`) raised by another element - a `species-identifier`, a table (on row click) or a control block species search. `data-vis-taxonid` sets the initial taxon.
 - **Sizing**: `data-vis-expand` (`true`/`false`), `data-vis-width` and `data-vis-height` (pixels) are available on maps, the chart and the image.
 - **Invalid attributes**: values are validated against the schema and an error message is reported in the page for invalid or missing required attributes.
@@ -95,7 +96,7 @@ The authoritative list of attributes, defaults and descriptions for each rendere
 
 Attributes: `data-vis-region`, `data-vis-regions` (space-separated region options; default `vc-58 vc-59 vc-60 vc-all`), `data-vis-groupid`, `data-vis-language` (`scientific`/`vernacular`), `data-vis-control-elements` (space-separated subset of `region groups order family language species`, default all six), `data-vis-show-data-opts-toggle` and `data-vis-show-data-opts-expanded` (both default `true`). Vice-counties are labelled `vc58`, `vc59` and `vc60`; the new named regions are labelled in uppercase.
 
-The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`), an order dropdown (first option `All orders`), a family dropdown (first option `All families`, with family names always shown scientifically) and a species search. The species search shows up to 100 matches in a scrollable results panel and filters by the selected family, otherwise the selected order, otherwise the taxon group. Scientific/Vernacular radio buttons switch taxon-group labels; in Vernacular mode, groups without a `friendly` label are hidden and the remaining groups are sorted alphabetically by their displayed vernacular labels. When an order is selected, the Family dropdown is filtered by that order; otherwise it is filtered by the selected taxon group. Selecting an order or family does not filter other visualisations. The section can be collapsed with the data options toggle.
+The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`), an order dropdown (first option `All orders`), a family dropdown (first option `All families`, with family names always shown scientifically) and a species search. If filtering yields only one order or family, that option is selected automatically. The species search shows up to 100 matches in a scrollable results panel and filters by the selected family, otherwise the selected order, otherwise the taxon group. Scientific/Vernacular radio buttons switch taxon-group labels; in Vernacular mode, groups without a `friendly` label are hidden and the remaining groups are sorted alphabetically by their displayed vernacular labels. When an order is selected, the Family dropdown is filtered by that order; otherwise it is filtered by the selected taxon group. Selecting an order or family does not filter other visualisations. The section can be collapsed with the data options toggle.
 
 ```html
 <div id="vc-control" class="tanvis" data-vis-type="control-block"></div>
@@ -211,7 +212,7 @@ The chart loads occurrences for the selected taxon and region, counts exact-date
 
 ### Species tables
 
-The three species tables use Tabulator with remote pagination (include Tabulator and its CSS before Tanvis). They query the TanHub `taxon-stats` API filtered to species rank, by region and, if set, taxon group, and show a summary caption above the table. They respond to `region-change`, `taxon-group-change` and `language-change` events from a linked control block, and raise `taxon-identified` events with `detail.speciesId` when a row is clicked.
+The three species tables use Tabulator with remote pagination (include Tabulator and its CSS before Tanvis). They query the TanHub `taxon-stats` API filtered to species rank, by region and, if set, taxon group, and show a summary caption above the table. They respond to `region-change`, `higher-taxon-change` and `language-change` events from a linked control block, and raise `taxon-identified` events with `detail.speciesId` when a row is clicked.
 
 Shared attributes: `data-vis-region`, `data-vis-groupid`, `data-vis-language`, `data-vis-control`, `data-vis-page-size` (default `15`), `data-vis-sort` (`default`, `records`, `tetrads` or `group`) and `data-vis-link`.
 
@@ -251,6 +252,21 @@ Additional attribute: `data-vis-year` (default `2000`; `yyyy` or `year-n`). List
   class="tanvis"  
   data-vis-type="species-absent-table"  
   data-vis-year="2000"
+></div>
+```
+
+#### Taxonomy Checklist Table (`taxonomy-checklist-table`)
+
+At least one of `data-vis-family-name`, `data-vis-order-name` or `data-vis-groupid` must be specified; without an effective value, the table is not populated. When more than one is set, family takes priority over order, which takes priority over group. `data-vis-region` and the taxon filter can be set directly or supplied by a linked `data-vis-control`, whose current selections take priority. The table header identifies the number of species, selected family/order/group and region. When a linked control supplies the group, its displayed label is used instead of the group ID. It fetches matching species in one request with an API limit of 5,000 and displays the configured taxonomic, status, and recording fields using Tabulator with local pagination. Results are ordered by Order, Family, then Species; columns are not user-sortable, Superfamily is omitted when all its values are blank, and underscores in frequency trend values are replaced with spaces. Set `data-vis-page-size` to change the number of rows per page (default `50`).
+
+Set `data-vis-download-button="true"` to display a Download button beneath the table. It downloads the checklist as a CSV named using the selected region and higher taxon.
+
+```html
+<div
+  class="tanvis"
+  data-vis-type="taxonomy-checklist-table"
+  data-vis-family-name="Nymphalidae"
+  data-vis-region="vc-58"
 ></div>
 ```
 

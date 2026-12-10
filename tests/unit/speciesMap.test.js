@@ -321,6 +321,66 @@ describe('species map redraw flow', () => {
     expect(createCount).toBe(1);
   });
 
+  it('does not refresh the map when the control bus reports a taxon group change', async () => {
+    let createCount = 0;
+    const occurrenceRequests = [];
+
+    window.brcatlas = {
+      svgMap: () => {
+        createCount += 1;
+        return {
+          setMapType() {},
+          redrawMap() {}
+        };
+      }
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const taxonInfoResponse = mockSpeciesTaxonInfoResponse(url);
+      if (taxonInfoResponse) {
+        return taxonInfoResponse;
+      }
+
+      if (new URL(url).pathname.includes('/occurrences')) {
+        occurrenceRequests.push(url);
+      }
+      return {
+        ok: true,
+        json: async () => ({ data: [] })
+      };
+    });
+
+    const controlElement = document.createElement('div');
+    controlElement.id = 'control';
+    controlElement.dataset.visRegion = 'vc-58';
+    controlElement.dataset.visTaxonGroup = 'group-one';
+    document.body.appendChild(controlElement);
+
+    const element = document.createElement('div');
+    renderSpeciesMap(element, {
+      type: 'species-map',
+      region: 'vc-58',
+      taxonId: 'ABC123',
+      control: 'control'
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    controlElement.dataset.visTaxonGroup = 'group-two';
+    publishControlEvent('control', {
+      type: 'higher-taxon-change',
+      taxonGroup: 'group-two',
+      taxonOrder: '',
+      taxonFamily: ''
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(createCount).toBe(1);
+    expect(occurrenceRequests).toHaveLength(1);
+    controlElement.remove();
+  });
+
   it('uses the created map instance for the initial occurrence redraw after the first fetch', async () => {
     const calls = [];
 

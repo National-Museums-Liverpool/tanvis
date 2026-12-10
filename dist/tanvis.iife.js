@@ -78,7 +78,7 @@
   function formatRegionLabel(value) {
     const normalized = normalizeRegionContractValue(value);
     if (normalized === '') {
-      return 'all VCs';
+      return 'all regions';
     }
 
     if (typeof normalized === 'number') {
@@ -113,6 +113,7 @@
     'new-species-table',
     'increasing-species-table',
     'species-absent-table',
+    'taxonomy-checklist-table',
     'records-table',
     'grid-stats-map',
     'temporal-year-chart',
@@ -518,6 +519,20 @@
       exampleValue: 'NHMSYS0000080071',
       info: `The taxon group ID to filter the data by or initialise the control block.`
     }),
+    orderName: createRule({
+      key: 'orderName',
+      datasetName: 'visOrderName',
+      parseAndValidate: parseAndValidateString,
+      exampleValue: 'Lepidoptera',
+      info: `The order name to filter the data by or initialise the control block.`
+    }),
+    familyName: createRule({
+      key: 'familyName',
+      datasetName: 'visFamilyName',
+      parseAndValidate: parseAndValidateString,
+      exampleValue: 'Nymphalidae',
+      info: `The family name to filter the data by or initialise the control block.`
+    }),
     language: createRule({
       key: 'language',
       datasetName: 'visLanguage',
@@ -775,6 +790,13 @@
       defaultValue: 15,
       info: `The number of records to display per page in table visualisations. Must be a positive integer.`
     }),
+    taxonomyChecklistPageSize: createRule({
+      key: 'pageSize',
+      datasetName: 'visPageSize',
+      parseAndValidate: parseAndValidatePositiveInteger,
+      defaultValue: 50,
+      info: `The number of taxa to display per page in the taxonomy checklist table. Must be a positive integer.`
+    }),
     year: createRule({
       key: 'year',
       datasetName: 'visYear',
@@ -941,6 +963,7 @@
     'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
     'increasing-species-table': ['topN', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
     'species-absent-table': ['year', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
+    'taxonomy-checklist-table': ['region', 'groupId', 'orderName', 'familyName', 'control', 'downloadButton', 'taxonomyChecklistPageSize', 'tableResponsive'],
     'species-name-block': ['taxonId', 'taxonIdSource', 'primaryName', 'secondaryName', 'authority'],
     'species-remarks-block': ['taxonId', 'taxonIdSource'],
     'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
@@ -989,6 +1012,9 @@
     region either directly or via a linked control block. This table can also be linked to a species map 
     visualisation (via the data-vis-taxon-id-source attribute) so that it responds to the user clicking on
     a tetrad dot in the map. When that happens, the table will update to show records for the selected tetrad. `,
+    'taxonomy-checklist-table': `A table showing all species with occurrences for a taxon group, order or family and optional geographic region.
+    At least one of group ID, order name or family name must be specified. If several are provided, family takes priority over order, which takes priority over group.
+    These values can be specified directly or via a linked control block, whose selections take priority.`,
     'species-name-block': `A block visualisation showing the name of a species. Some default
     styling is applied to the name, but it can be overridden with CSS. The block can show either
     the scientific name or the vernacular name first, and can optionally show the other name in parentheses.
@@ -1614,7 +1640,8 @@
   }
 }
 
-.tanvis-map-download-button {
+.tanvis-map-download-button,
+.tanvis-table-download-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1627,12 +1654,18 @@
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
-.tanvis-map-download-button:hover {
+.tanvis-table-download-button {
+  margin-top: 0.75rem;
+}
+
+.tanvis-map-download-button:hover,
+.tanvis-table-download-button:hover {
   border-color: #6b7280;
   background: #f1f5f9;
 }
 
-.tanvis-map-download-button:focus-visible {
+.tanvis-map-download-button:focus-visible,
+.tanvis-table-download-button:focus-visible {
   outline: 0;
   border-color: #6b7280;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
@@ -2153,7 +2186,7 @@ div[data-tanvis-controls="species-selector"] {
     return element.id;
   }
 
-  function clearControlSubscription$8(element) {
+  function clearControlSubscription$9(element) {
     const cleanup = element?.__tanvisControlCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -2171,7 +2204,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisExpandCleanup;
   }
 
-  function getEffectiveRegion$9(config) {
+  function getEffectiveRegion$a(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -2331,7 +2364,7 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderStaticAtlasMap(element, config, options = {}) {
     clearExpandResizeHandlers(element);
-    clearControlSubscription$8(element);
+    clearControlSubscription$9(element);
 
     const status = createVisStatusReporter(element);
     clearElement(element);
@@ -2354,7 +2387,7 @@ div[data-tanvis-controls="species-selector"] {
       assignElementId(element, idPrefix);
       ensureMapTetradInfo$1(element);
 
-      const effectiveRegion = getEffectiveRegion$9(config);
+      const effectiveRegion = getEffectiveRegion$a(config);
       const renderConfig = effectiveRegion === config.region
         ? config
         : {
@@ -2499,7 +2532,7 @@ div[data-tanvis-controls="species-selector"] {
 
   function renderLeafletAtlasMap(element, config, options = {}) {
     clearExpandResizeHandlers(element);
-    clearControlSubscription$8(element);
+    clearControlSubscription$9(element);
 
     const status = createVisStatusReporter(element);
     clearElement(element);
@@ -2526,7 +2559,7 @@ div[data-tanvis-controls="species-selector"] {
       assignElementId(element, idPrefix);
       ensureMapTetradInfo(element);
 
-      const effectiveRegion = getEffectiveRegion$9(config);
+      const effectiveRegion = getEffectiveRegion$a(config);
       const renderConfig = effectiveRegion === config.region
         ? config
         : {
@@ -2821,8 +2854,19 @@ div[data-tanvis-controls="species-selector"] {
       selectedOrderScientificName: '',
       selectedFamilyScientificName: ''
     };
+    let higherTaxonChangeBatch = null;
+    let groupOptionsLoaded = !showSelector;
 
     syncRootDataset();
+
+    if (showOrder || showFamily || (showSelector && state.selectedValue)) {
+      startHigherTaxonChangeBatch({
+        orderPending: showOrder,
+        familyPending: showFamily,
+        groupPending: !groupOptionsLoaded
+      });
+      higherTaxonChangeBatch.changed = Boolean(state.selectedValue);
+    }
 
     let selectField = null;
     let select = null;
@@ -2843,11 +2887,17 @@ div[data-tanvis-controls="species-selector"] {
         state.selectedOrderScientificName = '';
         state.selectedFamilyScientificName = '';
         syncRootDataset();
-        publishTaxonGroupChange();
+        const batch = startHigherTaxonChangeBatch({
+          orderPending: showOrder,
+          familyPending: showFamily,
+          groupPending: !groupOptionsLoaded
+        });
+        batch.changed = true;
         orderControls?.clearSelection();
         familyControls?.clearSelection();
         orderControls?.reload();
         familyControls?.reload();
+        publishHigherTaxonChangeWhenReady(batch);
       });
 
       selectField.appendChild(select);
@@ -2863,12 +2913,21 @@ div[data-tanvis-controls="species-selector"] {
         state,
         rank: 'order',
         allLabel: 'All orders',
-        onSelectionChange: (scientificName) => {
+        onLoadComplete: () => onTaxonRankLoadComplete('order'),
+        onSelectionChange: (scientificName, { automatic = false } = {}) => {
+          const batch = automatic
+            ? getOrStartHigherTaxonChangeBatch({ orderPending: true })
+            : getOrStartHigherTaxonChangeBatch({ familyPending: showFamily });
+          batch.changed = true;
           state.selectedOrderScientificName = scientificName;
           state.selectedFamilyScientificName = '';
           syncRootDataset();
           familyControls?.clearSelection();
-          familyControls?.reload();
+          if (showFamily) {
+            batch.familyPending = true;
+            familyControls?.reload();
+          }
+          publishHigherTaxonChangeWhenReady(batch);
         }
       });
     }
@@ -2883,9 +2942,18 @@ div[data-tanvis-controls="species-selector"] {
         rank: 'family',
         allLabel: 'All families',
         getOrderScientificName: () => state.selectedOrderScientificName,
-        onSelectionChange: (scientificName) => {
+        onLoadComplete: () => onTaxonRankLoadComplete('family'),
+        onSelectionChange: (scientificName, { automatic = false } = {}) => {
+          const batch = automatic
+            ? getOrStartHigherTaxonChangeBatch({ familyPending: true })
+            : getOrStartHigherTaxonChangeBatch();
+          if (automatic) {
+            batch.familyPending = true;
+          }
+          batch.changed = true;
           state.selectedFamilyScientificName = scientificName;
           syncRootDataset();
+          publishHigherTaxonChangeWhenReady(batch);
         }
       });
     }
@@ -2917,9 +2985,11 @@ div[data-tanvis-controls="species-selector"] {
           }
 
           state.groups = groups;
+          groupOptionsLoaded = true;
           status.clear();
           select.disabled = false;
           renderOptions();
+          onTaxonGroupOptionsLoaded();
         })
         .catch((error) => {
           if (!isCurrentLoad()) {
@@ -2928,6 +2998,7 @@ div[data-tanvis-controls="species-selector"] {
 
           const groupChanged = state.selectedValue !== '';
           state.groups = [];
+          groupOptionsLoaded = true;
           state.selectedValue = '';
           status.showError(`${normalizeErrorMessage(error, 'Unable to load taxon groups')}. Showing All groups only.`);
           select.disabled = false;
@@ -2936,11 +3007,18 @@ div[data-tanvis-controls="species-selector"] {
             state.selectedOrderScientificName = '';
             state.selectedFamilyScientificName = '';
             syncRootDataset();
+            const batch = startHigherTaxonChangeBatch({
+              orderPending: showOrder,
+              familyPending: showFamily
+            });
+            batch.changed = true;
             orderControls?.clearSelection();
             familyControls?.clearSelection();
             orderControls?.reload();
             familyControls?.reload();
+            publishHigherTaxonChangeWhenReady(batch);
           }
+          onTaxonGroupOptionsLoaded();
         });
     }
 
@@ -2965,12 +3043,7 @@ div[data-tanvis-controls="species-selector"] {
         ? state.groups.filter((group) => typeof group?.friendly === 'string' && group.friendly.trim())
         : state.groups;
       const groupOptions = visibleGroups.map((group) => {
-        const parsedNames = parseTaxonGroupDisplayNames(group);
-        const displayName = state.labelMode === 'vernacular'
-          ? (parsedNames.vernacularName || parsedNames.scientificName || group.external_key)
-          : (parsedNames.scientificName || parsedNames.vernacularName || group.external_key);
-
-        return { group, displayName };
+        return { group, displayName: getTaxonGroupDisplayName(group, state.labelMode) };
       });
 
       if (state.labelMode === 'vernacular') {
@@ -2996,11 +3069,17 @@ div[data-tanvis-controls="species-selector"] {
         state.selectedOrderScientificName = '';
         state.selectedFamilyScientificName = '';
         syncRootDataset();
+        const batch = startHigherTaxonChangeBatch({
+          orderPending: showOrder,
+          familyPending: showFamily,
+          groupPending: !groupOptionsLoaded
+        });
+        batch.changed = true;
         orderControls?.clearSelection();
         familyControls?.clearSelection();
         orderControls?.reload();
         familyControls?.reload();
-        publishTaxonGroupChange();
+        publishHigherTaxonChangeWhenReady(batch);
       }
     }
 
@@ -3015,17 +3094,84 @@ div[data-tanvis-controls="species-selector"] {
       rootElement.dataset.visTaxonGroupNameMode = state.labelMode;
       rootElement.dataset.visTaxonOrder = state.selectedOrderScientificName;
       rootElement.dataset.visTaxonFamily = state.selectedFamilyScientificName;
+      rootElement.dataset.visTaxonGroupName = getSelectedTaxonGroupDisplayName();
     }
 
-    function publishTaxonGroupChange() {
+    function publishHigherTaxonChange() {
       if (!rootElement?.id) {
         return;
       }
 
       publishControlEvent(rootElement.id, {
-        type: 'taxon-group-change',
-        taxonGroup: state.selectedValue
+        type: 'higher-taxon-change',
+        taxonGroup: state.selectedValue,
+        taxonOrder: state.selectedOrderScientificName,
+        taxonFamily: state.selectedFamilyScientificName,
+        taxonGroupName: getSelectedTaxonGroupDisplayName()
       });
+    }
+
+    function startHigherTaxonChangeBatch({
+      orderPending = false,
+      familyPending = false,
+      groupPending = false
+    } = {}) {
+      higherTaxonChangeBatch = {
+        orderPending,
+        familyPending,
+        groupPending,
+        published: false,
+        changed: false
+      };
+      return higherTaxonChangeBatch;
+    }
+
+    function getOrStartHigherTaxonChangeBatch(pendingRanks) {
+      if (!higherTaxonChangeBatch || higherTaxonChangeBatch.published) {
+        return startHigherTaxonChangeBatch(pendingRanks);
+      }
+
+      return higherTaxonChangeBatch;
+    }
+
+    function publishHigherTaxonChangeWhenReady(batch) {
+      if (batch !== higherTaxonChangeBatch
+        || batch.published
+        || batch.orderPending
+        || batch.familyPending
+        || batch.groupPending) {
+        return;
+      }
+
+      batch.published = true;
+      if (batch.changed) {
+        publishHigherTaxonChange();
+      }
+    }
+
+    function onTaxonRankLoadComplete(rank) {
+      if (!higherTaxonChangeBatch || higherTaxonChangeBatch.published) {
+        return;
+      }
+
+      higherTaxonChangeBatch[`${rank}Pending`] = false;
+      publishHigherTaxonChangeWhenReady(higherTaxonChangeBatch);
+    }
+
+    function onTaxonGroupOptionsLoaded() {
+      if (!higherTaxonChangeBatch || higherTaxonChangeBatch.published) {
+        return;
+      }
+
+      higherTaxonChangeBatch.groupPending = false;
+      publishHigherTaxonChangeWhenReady(higherTaxonChangeBatch);
+    }
+
+    function getSelectedTaxonGroupDisplayName() {
+      const selectedGroup = state.groups.find((group) => group?.external_key === state.selectedValue);
+      return selectedGroup
+        ? getTaxonGroupDisplayName(selectedGroup, state.labelMode)
+        : '';
     }
 
     function publishLanguageChange() {
@@ -3048,6 +3194,13 @@ div[data-tanvis-controls="species-selector"] {
     }
   }
 
+  function getTaxonGroupDisplayName(group, labelMode) {
+    const parsedNames = parseTaxonGroupDisplayNames(group);
+    return labelMode === 'vernacular'
+      ? (parsedNames.vernacularName || parsedNames.scientificName || group.external_key)
+      : (parsedNames.scientificName || parsedNames.vernacularName || group.external_key);
+  }
+
   function createTaxonRankControls({
     rootElement,
     apiBase,
@@ -3057,6 +3210,7 @@ div[data-tanvis-controls="species-selector"] {
     rank,
     allLabel,
     onSelectionChange,
+    onLoadComplete,
     getOrderScientificName
   }) {
     const pluralRank = rank === 'family' ? 'families' : `${rank}s`;
@@ -3078,7 +3232,7 @@ div[data-tanvis-controls="species-selector"] {
       const selectedScientificName = select.value
         ? normalizeScientificName(select.selectedOptions[0]?.textContent)
         : '';
-      onSelectionChange?.(selectedScientificName);
+      onSelectionChange?.(selectedScientificName, { automatic: false });
     });
 
     const status = createVisStatusReporter(field);
@@ -3107,8 +3261,14 @@ div[data-tanvis-controls="species-selector"] {
       }
 
       select.value = selectedValue;
-      if (selectedValue && !select.value) {
-        onSelectionChange?.('');
+      if (select.options.length === 2) {
+        const onlyOption = select.options[1];
+        if (select.value !== onlyOption.value) {
+          select.value = onlyOption.value;
+          onSelectionChange?.(normalizeScientificName(onlyOption.textContent), { automatic: true });
+        }
+      } else if (selectedValue && !select.value) {
+        onSelectionChange?.('', { automatic: true });
       }
     };
 
@@ -3135,6 +3295,7 @@ div[data-tanvis-controls="species-selector"] {
           status.clear();
           select.disabled = false;
           renderOptions();
+          onLoadComplete?.();
         })
         .catch((error) => {
           if (!isCurrentLoad() || requestToken !== currentRequestToken) {
@@ -3145,6 +3306,7 @@ div[data-tanvis-controls="species-selector"] {
           status.showError(`${normalizeErrorMessage(error, `Unable to load ${pluralRank}`)}. Showing ${allLabel} only.`);
           select.disabled = false;
           renderOptions();
+          onLoadComplete?.();
         });
     };
 
@@ -3942,7 +4104,7 @@ div[data-tanvis-controls="species-selector"] {
     return linkValue.split('^^^').map((entry) => entry.trim()).filter(Boolean).map(createLinkColumn);
   }
 
-  const TAXON_STATS_RESOURCE$3 = 'taxon-stats';
+  const TAXON_STATS_RESOURCE$4 = 'taxon-stats';
   const DEFAULT_PAGE_SIZE$3 = 10;
   const columns$2 = [
     { title: 'Scientific', field: 'scientificName', formatter: 'html', headerSort: false },
@@ -3966,12 +4128,12 @@ div[data-tanvis-controls="species-selector"] {
     return {
       name: 'new-species-table',
       render(element, config) {
-        clearControlSubscription$7(element);
+        clearControlSubscription$8(element);
         const status = createVisStatusReporter(element);
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$8(config);
+        const effectiveRegion = getEffectiveRegion$9(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -3998,8 +4160,8 @@ div[data-tanvis-controls="species-selector"] {
               return;
             }
 
-            if (event.type === 'region-change' || event.type === 'taxon-group-change') {
-              const nextRegion = getEffectiveRegion$8(renderConfig);
+            if (event.type === 'region-change' || event.type === 'higher-taxon-change') {
+              const nextRegion = getEffectiveRegion$9(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup$3(renderConfig);
 
               if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
@@ -4028,7 +4190,7 @@ div[data-tanvis-controls="species-selector"] {
           });
         }
 
-        const Tabulator = getTabulatorGlobal$3();
+        const Tabulator = getTabulatorGlobal$4();
 
         if (!Tabulator) {
           clearElement(element);
@@ -4309,7 +4471,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   async function fetchTaxonStatsInRange({ apiBase, startDate, endDate, higherGeographyIdentifier, taxonGroupExternalKey, sort, limit, offset }) {
-    const resourceUrl = resolveResourceUrl$6(apiBase, TAXON_STATS_RESOURCE$3);
+    const resourceUrl = resolveResourceUrl$6(apiBase, TAXON_STATS_RESOURCE$4);
     const pageUrl = new URL(resourceUrl.toString());
     pageUrl.searchParams.set('first_record_date[gte]', startDate);
     pageUrl.searchParams.set('first_record_date[lte]', endDate);
@@ -4392,7 +4554,7 @@ div[data-tanvis-controls="species-selector"] {
     return getRegionApiIdentifier(region);
   }
 
-  function clearControlSubscription$7(element) {
+  function clearControlSubscription$8(element) {
     const cleanup = element?.__tanvisControlCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -4401,7 +4563,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function getEffectiveRegion$8(config) {
+  function getEffectiveRegion$9(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -4485,7 +4647,7 @@ div[data-tanvis-controls="species-selector"] {
     return element?.dataset?.visTaxonGroupLabelMode || getEffectiveLabelMode$2(config);
   }
 
-  function getTabulatorGlobal$3() {
+  function getTabulatorGlobal$4() {
     if (typeof window === 'undefined') {
       return null;
     }
@@ -4501,7 +4663,7 @@ div[data-tanvis-controls="species-selector"] {
     newSpeciesTableAdapter.render(element, config);
   }
 
-  const TAXON_STATS_RESOURCE$2 = 'taxon-stats';
+  const TAXON_STATS_RESOURCE$3 = 'taxon-stats';
   const DEFAULT_PAGE_SIZE$2 = 10;
   const DEFAULT_TOP_N = 50;
   const columns$1 = [
@@ -4518,12 +4680,12 @@ div[data-tanvis-controls="species-selector"] {
     return {
       name: 'increasing-species-table',
       render(element, config) {
-        clearControlSubscription$6(element);
+        clearControlSubscription$7(element);
         const status = createVisStatusReporter(element);
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$7(config);
+        const effectiveRegion = getEffectiveRegion$8(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -4549,8 +4711,8 @@ div[data-tanvis-controls="species-selector"] {
               return;
             }
 
-            if (event.type === 'region-change' || event.type === 'taxon-group-change') {
-              const nextRegion = getEffectiveRegion$7(renderConfig);
+            if (event.type === 'region-change' || event.type === 'higher-taxon-change') {
+              const nextRegion = getEffectiveRegion$8(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup$2(renderConfig);
 
               if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
@@ -4579,7 +4741,7 @@ div[data-tanvis-controls="species-selector"] {
           });
         }
 
-        const Tabulator = getTabulatorGlobal$2();
+        const Tabulator = getTabulatorGlobal$3();
 
         if (!Tabulator) {
           clearElement(element);
@@ -4779,7 +4941,7 @@ div[data-tanvis-controls="species-selector"] {
     return Math.floor(parsed);
   }
 
-  function getTabulatorGlobal$2() {
+  function getTabulatorGlobal$3() {
     if (typeof window === 'undefined') {
       return null;
     }
@@ -4872,7 +5034,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   async function fetchTaxonStats$1({ apiBase, topN, higherGeographyIdentifier, taxonGroupExternalKey, sort, limit, offset }) {
-    const resourceUrl = resolveResourceUrl$5(apiBase, TAXON_STATS_RESOURCE$2);
+    const resourceUrl = resolveResourceUrl$5(apiBase, TAXON_STATS_RESOURCE$3);
     const pageUrl = new URL(resourceUrl.toString());
     pageUrl.searchParams.set('include', 'taxon, taxon-group, taxon-rank');
     const vcId = higherGeographyIdentifier === undefined ? null : higherGeographyIdentifier;
@@ -4945,7 +5107,7 @@ div[data-tanvis-controls="species-selector"] {
     return getRegionApiIdentifier(region);
   }
 
-  function clearControlSubscription$6(element) {
+  function clearControlSubscription$7(element) {
     const cleanup = element?.__tanvisControlCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -4954,7 +5116,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function getEffectiveRegion$7(config) {
+  function getEffectiveRegion$8(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -5028,7 +5190,7 @@ div[data-tanvis-controls="species-selector"] {
     increasingSpeciesTableAdapter.render(element, config);
   }
 
-  const TAXON_STATS_RESOURCE$1 = 'taxon-stats';
+  const TAXON_STATS_RESOURCE$2 = 'taxon-stats';
   const DEFAULT_PAGE_SIZE$1 = 10;
   const columns = [
     { title: 'Scientific', field: 'scientificName', formatter: 'html', headerSort: false },
@@ -5045,12 +5207,12 @@ div[data-tanvis-controls="species-selector"] {
     return {
       name: 'species-absent-table',
       render(element, config) {
-        clearControlSubscription$5(element);
+        clearControlSubscription$6(element);
         const status = createVisStatusReporter(element);
         clearElement(element);
         status.showInfo('Loading...');
 
-        const effectiveRegion = getEffectiveRegion$6(config);
+        const effectiveRegion = getEffectiveRegion$7(config);
         const renderConfig = effectiveRegion === config.region
           ? config
           : {
@@ -5076,8 +5238,8 @@ div[data-tanvis-controls="species-selector"] {
               return;
             }
 
-            if (event.type === 'region-change' || event.type === 'taxon-group-change') {
-              const nextRegion = getEffectiveRegion$6(renderConfig);
+            if (event.type === 'region-change' || event.type === 'higher-taxon-change') {
+              const nextRegion = getEffectiveRegion$7(renderConfig);
               const nextTaxonGroupExternalKey = getEffectiveTaxonGroup$1(renderConfig);
 
               if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
@@ -5106,7 +5268,7 @@ div[data-tanvis-controls="species-selector"] {
           });
         }
 
-        const Tabulator = getTabulatorGlobal$1();
+        const Tabulator = getTabulatorGlobal$2();
 
         if (!Tabulator) {
           clearElement(element);
@@ -5335,7 +5497,7 @@ div[data-tanvis-controls="species-selector"] {
   }
 
   async function fetchTaxonStatsAbsentSince({ apiBase, cutoffDate, higherGeographyIdentifier, taxonGroupExternalKey, sort, limit, offset }) {
-    const resourceUrl = resolveResourceUrl$4(apiBase, TAXON_STATS_RESOURCE$1);
+    const resourceUrl = resolveResourceUrl$4(apiBase, TAXON_STATS_RESOURCE$2);
     const pageUrl = new URL(resourceUrl.toString());
     pageUrl.searchParams.set('last_record_date[lte]', cutoffDate);
     pageUrl.searchParams.set('include', 'taxon,taxon-group,taxon-rank');
@@ -5467,7 +5629,7 @@ div[data-tanvis-controls="species-selector"] {
     return getRegionApiIdentifier(region);
   }
 
-  function clearControlSubscription$5(element) {
+  function clearControlSubscription$6(element) {
     const cleanup = element?.__tanvisControlCleanup;
     if (typeof cleanup === 'function') {
       cleanup();
@@ -5476,7 +5638,7 @@ div[data-tanvis-controls="species-selector"] {
     delete element.__tanvisControlCleanup;
   }
 
-  function getEffectiveRegion$6(config) {
+  function getEffectiveRegion$7(config) {
     if (!config.control) {
       return normalizeRegionContractValue(config.region);
     }
@@ -5560,7 +5722,7 @@ div[data-tanvis-controls="species-selector"] {
     return element?.dataset?.visTaxonGroupLabelMode || getEffectiveLabelMode(config);
   }
 
-  function getTabulatorGlobal$1() {
+  function getTabulatorGlobal$2() {
     if (typeof window === 'undefined') {
       return null;
     }
@@ -5616,6 +5778,517 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     return [];
+  }
+
+  function formatGbThreatStatus(value) {
+    if (value === undefined || value === null || value === '') {
+      return 'None specified';
+    }
+    return translateStatusCode(String(value));
+  }
+
+  function formatGbRarityStatus(value) {
+    if (value === undefined || value === null || value === '') {
+      return 'None specified';
+    }
+
+    const statuses = String(value)
+      .split(';')
+      .map((status) => status.trim())
+      .filter(Boolean);
+    const displayedStatuses = statuses.length > 1
+      ? statuses.filter((status) => status !== 'None')
+      : statuses;
+
+    return displayedStatuses.length > 0
+      ? displayedStatuses.map(translateStatusCode).join('; ')
+      : 'None specified';
+  }
+
+  function formatRarityCategory(value) {
+    if (value === undefined || value === null || value === '') {
+      return 'None specified';
+    }
+    switch (value) {
+      case '1':
+        return 'Rare';
+      case '2':
+        return 'Scarce';
+      case '3':
+        return 'Uncommon';
+      case '4':
+        return 'Frequent';
+      case '5':
+        return 'Common';
+      default:
+        return String(value);
+    }
+  }
+
+  function formatPercentage(value) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      return '0.0%';
+    }
+    return `${parsed.toFixed(1)}%`;
+  }
+
+  function formatFrequencyTrend(value) {
+    if (value === undefined || value === null || value === '') {
+      return 'None specified';
+    }
+    return String(value).replace(/_/g, ' ');
+  }
+
+  function translateStatusCode(value) {
+    switch (value) {
+      case 'DD':
+        return 'Data Deficient';
+      case 'LC':
+        return 'Least Concern';
+      case 'NT':
+        return 'Near Threatened';
+      case 'VU':
+        return 'Vulnerable';
+      case 'EN':
+        return 'Endangered';
+      case 'CR':
+        return 'Critically Endangered';
+      case 'RE':
+        return 'Regionally Extinct';
+      case 'EW':
+        return 'Extinct in the Wild';
+      case 'EX':
+        return 'Extinct';
+      case 'NE':
+        return 'Not Evaluated';
+      case 'NR':
+        return 'Nationally Rare';
+      case 'NS':
+        return 'Nationally Scarce';
+      default:
+        return String(value);
+    }
+  }
+
+  const TAXON_STATS_RESOURCE$1 = 'taxon-stats';
+  const COLUMNS = [
+    { title: 'Order', field: 'order__scientific_name' },
+    { title: 'Superfamily', field: 'superfamily__scientific_name' },
+    { title: 'Family', field: 'family__scientific_name' },
+    { title: 'Species', field: 'taxon__scientific_name' },
+    { title: 'Authority', field: 'taxon__scientific_name_authorship' },
+    { title: 'Vernacular', field: 'taxon__vernacular_name' },
+    { title: 'GB threat status', field: 'taxon__gb_red_list', formatter: (cell) => formatGbThreatStatus(cell.getValue()) },
+    { title: 'GB rarity status', field: 'taxon__gb_status', formatter: (cell) => formatGbRarityStatus(cell.getValue()) },
+    { title: 'Regional frequency', field: 'taxon__rarity_category', formatter: (cell) => formatRarityCategory(cell.getValue()) },
+    { title: 'Occurrences', field: 'occurrences_count' },
+    { title: 'Tetrads', field: 'grid_square_count' },
+    { title: 'Occupied square percentage', field: 'occupied_square_percentage', formatter: (cell) => formatPercentage(cell.getValue()) },
+    { title: 'Frequency trend', field: 'frequency_trend_state', formatter: (cell) => formatFrequencyTrend(cell.getValue()) },
+    { title: 'First record date', field: 'first_record_date' },
+    { title: 'Last record date', field: 'last_record_date' },
+    { title: 'Recs per year (all years)', field: 'mean_occurrences_per_year', formatter: (cell) => formatMeanOccurrencesPerYear(cell.getValue()) },
+    { title: 'TVK', field: 'taxon__scientific_name_identifier' },
+    { title: 'Taxon ID', field: 'taxon_identifier' }
+  ];
+
+  function createTaxonomyChecklistTableAdapter() {
+    return {
+      name: 'taxonomy-checklist-table',
+      render(element, config) {
+        clearControlSubscription$5(element);
+        destroyTable(element);
+        clearElement(element);
+        delete element.__tanvisTaxonomyChecklistSummaryElement;
+        delete element.__tanvisTaxonomyChecklistSummaryState;
+
+        const status = createVisStatusReporter(element);
+        const loadId = (element.__tanvisTaxonomyChecklistLoadId || 0) + 1;
+        element.__tanvisTaxonomyChecklistLoadId = loadId;
+
+        const effectiveRegion = getEffectiveRegion$6(config);
+        const taxonFilter = getEffectiveTaxonFilter(config);
+        const regionValue = effectiveRegion === undefined || effectiveRegion === null ? '' : String(effectiveRegion);
+        const taxonFilterValue = taxonFilter ? `${taxonFilter.key}:${taxonFilter.value}` : '';
+        const taxonGroupName = getEffectiveTaxonGroupName(config, taxonFilter);
+        element.dataset.visRegion = regionValue;
+        element.__tanvisTaxonomyChecklistFilter = taxonFilterValue;
+        element.__tanvisTaxonomyChecklistGroupName = taxonGroupName;
+
+        if (config.control) {
+          element.__tanvisControlCleanup = subscribeToControl(config.control, (event) => {
+            if (event?.type === 'language-change') {
+              const nextTaxonGroupName = getEffectiveTaxonGroupName(
+                config,
+                getEffectiveTaxonFilter(config)
+              );
+              if (nextTaxonGroupName !== element.__tanvisTaxonomyChecklistGroupName) {
+                element.__tanvisTaxonomyChecklistGroupName = nextTaxonGroupName;
+                if (element.__tanvisTaxonomyChecklistSummaryState) {
+                  element.__tanvisTaxonomyChecklistSummaryState.groupName = nextTaxonGroupName;
+                }
+                updateChecklistTitle(element);
+              }
+              return;
+            }
+
+            if (event?.type !== 'region-change' && event?.type !== 'higher-taxon-change') {
+              return;
+            }
+
+            const nextRegion = getEffectiveRegion$6(config);
+            const nextTaxonFilter = getEffectiveTaxonFilter(config);
+            const nextRegionValue = nextRegion === undefined || nextRegion === null ? '' : String(nextRegion);
+            const nextTaxonFilterValue = nextTaxonFilter ? `${nextTaxonFilter.key}:${nextTaxonFilter.value}` : '';
+            const nextTaxonGroupName = getEffectiveTaxonGroupName(config, nextTaxonFilter);
+            if (nextRegionValue === element.dataset.visRegion
+              && nextTaxonFilterValue === element.__tanvisTaxonomyChecklistFilter) {
+              if (nextTaxonGroupName !== element.__tanvisTaxonomyChecklistGroupName) {
+                element.__tanvisTaxonomyChecklistGroupName = nextTaxonGroupName;
+                if (element.__tanvisTaxonomyChecklistSummaryState) {
+                  element.__tanvisTaxonomyChecklistSummaryState.groupName = nextTaxonGroupName;
+                }
+                updateChecklistTitle(element);
+              }
+              return;
+            }
+
+            createTaxonomyChecklistTableAdapter().render(element, config);
+          });
+        }
+
+        if (!taxonFilter) {
+          status.clear();
+          renderPlaceholder$4(element);
+          return;
+        }
+
+        const Tabulator = getTabulatorGlobal$1();
+        if (!Tabulator) {
+          status.showError('Tabulator is not available. Include the Tabulator script before Tanvis.');
+          return;
+        }
+
+        status.showInfo('Loading...');
+        const apiBase = resolveApiBase();
+        const higherGeographyIdentifier = getRegionApiIdentifier(effectiveRegion);
+        const url = buildTaxonomyChecklistUrl(apiBase, higherGeographyIdentifier, taxonFilter);
+
+        fetchJson$7(url.toString(), 'Failed to load taxonomy checklist')
+          .then((payload) => {
+            if (element.__tanvisTaxonomyChecklistLoadId !== loadId) {
+              return;
+            }
+
+            const rows = getListData$2(payload);
+            const currentTaxonGroupName = getEffectiveTaxonGroupName(config, taxonFilter, rows);
+            element.__tanvisTaxonomyChecklistGroupName = currentTaxonGroupName;
+            const summary = document.createElement('div');
+            summary.classList.add('tanvis-table-header-text');
+            element.appendChild(summary);
+            element.__tanvisTaxonomyChecklistSummaryElement = summary;
+            element.__tanvisTaxonomyChecklistSummaryState = {
+              count: rows.length,
+              taxonFilter,
+              region: effectiveRegion,
+              groupName: currentTaxonGroupName
+            };
+            updateChecklistTitle(element);
+
+            const container = document.createElement('div');
+            element.appendChild(container);
+            element.__tanvisTaxonomyChecklistTable = new Tabulator(container, {
+              columns: getChecklistColumns(rows),
+              data: sortChecklistRows(rows),
+              layout: 'fitDataFill',
+              pagination: true,
+              paginationMode: 'local',
+              paginationSize: getPageSize(config),
+              responsiveLayout: config.tableResponsive === 'false'
+                ? false
+                : config.tableResponsive ?? 'collapse'
+            });
+            container.dataset.tanvisTableContainer = 'true';
+
+            if (config.downloadButton === true) {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.classList.add('tanvis-table-download-button');
+              button.textContent = 'Download';
+              button.addEventListener('click', () => {
+                const state = element.__tanvisTaxonomyChecklistSummaryState;
+                const higherGroup = getChecklistHigherGroup(state.taxonFilter, state.groupName);
+                const filename = buildChecklistFilename(state.region, higherGroup);
+                element.__tanvisTaxonomyChecklistTable.download('csv', filename);
+              });
+              element.appendChild(button);
+            }
+
+            const hasStylesheet = ensureStylesheetDependency(status, {
+              libraryName: 'Tabulator',
+              stylesheetHints: ['tabulator.min.css'],
+              message: 'Tabulator stylesheet is missing. Include tabulator.min.css to ensure the table is styled correctly.'
+            });
+            if (hasStylesheet) {
+              status.clear();
+            }
+          })
+          .catch((error) => {
+            if (element.__tanvisTaxonomyChecklistLoadId !== loadId) {
+              return;
+            }
+
+            destroyTable(element);
+            clearElement(element);
+            status.showError(normalizeErrorMessage(error, 'Failed to load taxonomy checklist'));
+          });
+      }
+    };
+  }
+
+  function getEffectiveTaxonGroupName(config, taxonFilter, rows = []) {
+    if (taxonFilter?.key !== 'taxon_group__external_key[eq]') {
+      return '';
+    }
+
+    const groupId = taxonFilter.value;
+    let labelMode = 'scientific';
+    if (config.control && typeof document !== 'undefined') {
+      const controlElement = document.getElementById(config.control);
+      if (controlElement) {
+        labelMode = controlElement.dataset.visTaxonGroupLabelMode
+          || controlElement.dataset.visLanguage
+          || labelMode;
+      }
+
+      const latestEvent = getLatestControlEvent(config.control);
+      if (latestEvent?.type === 'higher-taxon-change'
+        && latestEvent.taxonGroup === groupId
+        && latestEvent.taxonGroupName) {
+        return latestEvent.taxonGroupName;
+      }
+
+      if (controlElement?.dataset.visTaxonGroup === groupId && controlElement.dataset.visTaxonGroupName) {
+        return controlElement.dataset.visTaxonGroupName;
+      }
+    }
+
+    const groupRow = rows.find((row) => hasValue(row?.taxon_group__title));
+    if (groupRow) {
+      const names = parseTaxonGroupDisplayNames({
+        title: groupRow.taxon_group__title,
+        friendly: groupRow.taxon_group__friendly
+      });
+      const displayName = labelMode === 'vernacular'
+        ? (names.vernacularName || names.scientificName)
+        : (names.scientificName || names.vernacularName);
+      if (displayName) {
+        return displayName;
+      }
+    }
+
+    return groupId;
+  }
+
+  function updateChecklistTitle(element) {
+    const summary = element.__tanvisTaxonomyChecklistSummaryElement;
+    const state = element.__tanvisTaxonomyChecklistSummaryState;
+    if (!summary || !state) {
+      return;
+    }
+
+    const higherGroup = getChecklistHigherGroup(state.taxonFilter, state.groupName);
+    clearElement(summary);
+    summary.appendChild(document.createTextNode(
+      `Checklist of ${state.count} species belonging to ${higherGroup.label} `
+    ));
+    summary.appendChild(createEmphasis(higherGroup.name));
+    summary.appendChild(document.createTextNode(' which have been recorded in '));
+    summary.appendChild(createEmphasis(formatRegionLabel(state.region)));
+  }
+
+  function getChecklistHigherGroup(taxonFilter, groupName) {
+    if (taxonFilter.key === 'family__scientific_name[eq]') {
+      return { label: 'the family', name: taxonFilter.value };
+    }
+    if (taxonFilter.key === 'order__scientific_name[eq]') {
+      return { label: 'the order', name: taxonFilter.value };
+    }
+    return { label: 'the group', name: groupName || taxonFilter.value };
+  }
+
+  function createEmphasis(text) {
+    const emphasis = document.createElement('em');
+    emphasis.textContent = text;
+    return emphasis;
+  }
+
+  function buildChecklistFilename(region, higherGroup) {
+    const regionPart = sanitizeFilenamePart(formatRegionLabel(region));
+    const taxonPart = sanitizeFilenamePart(
+      `${higherGroup.label.replace(/^the /, '')}-${higherGroup.name}`
+    );
+    return `taxonomy-checklist-${regionPart}-${taxonPart}.csv`;
+  }
+
+  function sanitizeFilenamePart(value) {
+    return String(value)
+      .trim()
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
+  function buildTaxonomyChecklistUrl(apiBase, higherGeographyIdentifier, taxonFilter) {
+    const url = resolveResourceUrl$3(apiBase, TAXON_STATS_RESOURCE$1);
+    const includesTaxonGroup = taxonFilter.key === 'taxon_group__external_key[eq]';
+    url.searchParams.set('include', includesTaxonGroup
+      ? 'taxon,taxon-rank,parent-taxa,taxon-group'
+      : 'taxon,taxon-rank,parent-taxa');
+    url.searchParams.set('occurrences_count[gte]', '1');
+    url.searchParams.set('taxon_rank[eq]', 'species');
+    url.searchParams.set('higher_geography_identifier[eq]', String(higherGeographyIdentifier ?? null));
+    url.searchParams.set(taxonFilter.key, taxonFilter.value);
+    url.searchParams.set('limit', '5000');
+    return url;
+  }
+
+  function getEffectiveRegion$6(config) {
+    if (!config.control || typeof document === 'undefined') {
+      return normalizeRegionContractValue(config.region);
+    }
+
+    const controlElement = document.getElementById(config.control);
+    if (controlElement && Object.prototype.hasOwnProperty.call(controlElement.dataset, 'visRegion')) {
+      return normalizeRegionContractValue(controlElement.dataset.visRegion);
+    }
+
+    const latestEvent = getLatestControlEvent(config.control);
+    if (latestEvent?.type === 'region-change' && latestEvent.region !== undefined && latestEvent.region !== null) {
+      return normalizeRegionContractValue(latestEvent.region);
+    }
+
+    return normalizeRegionContractValue(config.region);
+  }
+
+  function getEffectiveTaxonFilter(config) {
+    const familyName = getEffectiveTaxonValue(config, 'visTaxonFamily', 'taxonFamily', config.familyName);
+    if (familyName) {
+      return { key: 'family__scientific_name[eq]', value: familyName };
+    }
+
+    const orderName = getEffectiveTaxonValue(config, 'visTaxonOrder', 'taxonOrder', config.orderName);
+    if (orderName) {
+      return { key: 'order__scientific_name[eq]', value: orderName };
+    }
+
+    const groupId = getEffectiveTaxonValue(config, 'visTaxonGroup', 'taxonGroup', config.groupId);
+    return groupId
+      ? { key: 'taxon_group__external_key[eq]', value: groupId }
+      : null;
+  }
+
+  function getEffectiveTaxonValue(config, datasetName, eventProperty, configValue) {
+    if (config.control && typeof document !== 'undefined') {
+      const controlElement = document.getElementById(config.control);
+      if (controlElement && Object.prototype.hasOwnProperty.call(controlElement.dataset, datasetName)) {
+        return normalizeTaxonFilterValue(controlElement.dataset[datasetName]);
+      }
+
+      const latestEvent = getLatestControlEvent(config.control);
+      if (latestEvent?.type === 'higher-taxon-change' && latestEvent[eventProperty] !== undefined) {
+        return normalizeTaxonFilterValue(latestEvent[eventProperty]);
+      }
+    }
+
+    return normalizeTaxonFilterValue(configValue);
+  }
+
+  function normalizeTaxonFilterValue(value) {
+    return value === undefined || value === null ? '' : String(value).trim();
+  }
+
+  function clearControlSubscription$5(element) {
+    const cleanup = element?.__tanvisControlCleanup;
+    if (typeof cleanup === 'function') {
+      cleanup();
+    }
+    delete element.__tanvisControlCleanup;
+  }
+
+  function destroyTable(element) {
+    element.__tanvisTaxonomyChecklistTable?.destroy?.();
+    delete element.__tanvisTaxonomyChecklistTable;
+  }
+
+  function getTabulatorGlobal$1() {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    return window.Tabulator || null;
+  }
+
+  function getPageSize(config) {
+    const pageSize = Number(config?.pageSize ?? 50);
+    return Number.isInteger(pageSize) && pageSize > 0 ? pageSize : 50;
+  }
+
+  function getChecklistColumns(rows) {
+    const hasSuperfamily = rows.some((row) => hasValue(row?.superfamily__scientific_name));
+    return COLUMNS
+      .filter((column) => column.field !== 'superfamily__scientific_name' || hasSuperfamily)
+      .map((column) => ({ ...column, headerSort: false }));
+  }
+
+  function sortChecklistRows(rows) {
+    const sortFields = ['order__scientific_name', 'family__scientific_name', 'taxon__scientific_name'];
+    return [...rows].sort((left, right) => {
+      for (const field of sortFields) {
+        const leftValue = String(left?.[field] ?? '').trim();
+        const rightValue = String(right?.[field] ?? '').trim();
+        if (!leftValue && rightValue) {
+          return 1;
+        }
+        if (leftValue && !rightValue) {
+          return -1;
+        }
+
+        const comparison = leftValue.localeCompare(rightValue, undefined, {
+          numeric: true,
+          sensitivity: 'base'
+        });
+        if (comparison !== 0) {
+          return comparison;
+        }
+      }
+
+      return 0;
+    });
+  }
+
+  function hasValue(value) {
+    return value !== undefined && value !== null && String(value).trim() !== '';
+  }
+
+  function renderPlaceholder$4(element) {
+    const doc = element?.ownerDocument || document;
+    const placeholder = doc.createElement('div');
+    placeholder.dataset.tanvisTaxonomyChecklistTable = 'placeholder';
+    placeholder.textContent = 'No taxon group, order or family specified.';
+    element.appendChild(placeholder);
+  }
+
+  function formatMeanOccurrencesPerYear(value) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed.toFixed(1) : '0.0';
+  }
+
+  const taxonomyChecklistTableAdapter = createTaxonomyChecklistTableAdapter();
+
+  function renderTaxonomyChecklistTable(element, config) {
+    taxonomyChecklistTableAdapter.render(element, config);
   }
 
   async function fetchTaxonInfo(apiBase, taxonIdentifier) {
@@ -7384,24 +8057,20 @@ div[data-tanvis-controls="species-selector"] {
         if (renderConfig.control) {
           if (!shouldPreserveControlSubscription) {
             const controlBusCleanup = subscribeToControl(renderConfig.control, (event) => {
-              if (!event || (event.type !== 'region-change' && event.type !== 'taxon-group-change')) {
+              if (!event || event.type !== 'region-change') {
                 return;
               }
 
               const nextRegion = getEffectiveRegion$4(renderConfig);
-              const nextTaxonGroupExternalKey = getEffectiveTaxonGroup(renderConfig);
               const currentRegion = normalizeRegionContractValue(element.dataset.visRegion);
-              const currentTaxonGroup = element.dataset.visTaxonGroup || '';
 
-              if (nextRegion === currentRegion && nextTaxonGroupExternalKey === currentTaxonGroup) {
+              if (nextRegion === currentRegion) {
                 return;
               }
 
               element.dataset.visRegion = nextRegion;
-              element.dataset.visTaxonGroup = nextTaxonGroupExternalKey;
               logSpeciesMapDebug('control:region-change', {
                 region: nextRegion,
-                taxonGroup: nextTaxonGroupExternalKey,
                 control: renderConfig.control || ''
               });
               createSpeciesMapAdapter().render(element, {
@@ -10429,15 +11098,15 @@ div[data-tanvis-controls="species-selector"] {
       sortedRows,
       'occupied_square_percentage',
       region,
-      toDisplayPercentage
+      formatPercentage
     );
-    renderCountCell(content, nodes.frequencyTrendValueCell, sortedRows, 'frequency_trend_state', region, toDisplayValue);
+    renderCountCell(content, nodes.frequencyTrendValueCell, sortedRows, 'frequency_trend_state', region, formatFrequencyTrend);
     renderCountCell(content, nodes.firstRecordValueCell, sortedRows, 'first_record_date', region, toDisplayValue);
     renderCountCell(content, nodes.lastRecordValueCell, sortedRows, 'last_record_date', region, toDisplayValue);
     renderCountCell(content, nodes.aveRecsValueCell, aveRecsRows, 'average_records_per_year', region, toDisplayAverage);
-    const gbThreatStatus = toDisplayStatus(firstRow?.taxon__gb_red_list);
-    const gbRarityStatus = toDisplayGBStatus(firstRow?.taxon__gb_status);
-    const rarityCategory = toDisplayRarity(firstRow?.taxon__rarity_category);
+    const gbThreatStatus = formatGbThreatStatus(firstRow?.taxon__gb_red_list);
+    const gbRarityStatus = formatGbRarityStatus(firstRow?.taxon__gb_status);
+    const rarityCategory = formatRarityCategory(firstRow?.taxon__rarity_category);
 
     renderItalicCell(nodes.gbThreatStatusValueCell, content, gbThreatStatus);
     renderItalicCell(nodes.gbRarityStatusValueCell, content, gbRarityStatus);
@@ -10450,14 +11119,6 @@ div[data-tanvis-controls="species-selector"] {
       return '0';
     }
     return parsed.toFixed(0);
-  }
-
-  function toDisplayPercentage(value) {
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) {
-      return '0.0%';
-    }
-    return `${parsed.toFixed(1)}%`;
   }
 
   function toDisplayValue(value) {
@@ -10499,7 +11160,7 @@ div[data-tanvis-controls="species-selector"] {
 
     const orderedRows = sortStatsRowsForDisplay(rows, region);
     if (orderedRows.length === 0) {
-      appendCountEntry(cell, doc, formatValue(undefined), region ? formatVcLabel(region) : formatVcLabel(undefined));
+      appendCountEntry(cell, doc,     formatValue(undefined), region ? formatVcLabel(region) : formatVcLabel(undefined));
       return;
     }
 
@@ -10596,79 +11257,6 @@ div[data-tanvis-controls="species-selector"] {
     }
 
     return undefined;
-  }
-
-  function toDisplayStatus(value) {
-    if (value === undefined || value === null || value === '') {
-      return 'None specified';
-    }
-    return translateStatusCode(String(value));
-  }
-
-  function toDisplayGBStatus(value) {
-    if (value === undefined || value === null || value === '') {
-      return 'None specified';
-    }
-
-    const statuses = String(value)
-      .split(';')
-      .map((status) => status.trim())
-      .filter(Boolean);
-
-    return statuses.length > 0
-      ? statuses.map(translateStatusCode).join('; ')
-      : 'None specified';
-  }
-
-  function translateStatusCode(value) {
-    switch (value) {
-      case 'DD':
-        return 'Data Deficient';
-      case 'LC':
-        return 'Least Concern';
-      case 'NT':
-        return 'Near Threatened';
-      case 'VU':
-        return 'Vulnerable';
-      case 'EN':
-        return 'Endangered';
-      case 'CR':
-        return 'Critically Endangered';
-      case 'RE':
-        return 'Regionally Extinct';
-      case 'EW':
-        return 'Extinct in the Wild';
-      case 'EX':
-        return 'Extinct';
-      case 'NE':
-        return 'Not Evaluated';
-      case 'NR':
-        return 'Nationally Rare';
-      case 'NS':
-        return 'Nationally Scarce';
-      default:
-        return String(value);
-    }
-  }
-
-  function toDisplayRarity(value) {
-    if (value === undefined || value === null || value === '') {
-      return 'None specified';
-    }
-    switch(value) {
-      case '1':
-        return 'Rare';
-      case '2':
-        return 'Scarce';
-      case '3':
-        return 'Uncommon';
-      case '4':
-        return 'Frequent';
-      case '5':
-        return 'Common';
-      default:
-        return String(value);
-    }
   }
 
   const speciesInfoBlockAdapter = createSpeciesInfoBlockAdapter();
@@ -11411,6 +11999,7 @@ div[data-tanvis-controls="species-selector"] {
     registerRenderer('new-species-table', renderNewSpeciesTable);
     registerRenderer('increasing-species-table', renderIncreasingSpeciesTable);
     registerRenderer('species-absent-table', renderSpeciesAbsentTable);
+    registerRenderer('taxonomy-checklist-table', renderTaxonomyChecklistTable);
     registerRenderer('records-table', renderRecordsTable);
     registerRenderer('species-map', renderSpeciesMap);
     registerRenderer('grid-stats-map', renderGridStatsMap);

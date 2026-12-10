@@ -58,7 +58,7 @@ export function createIncreasingSpeciesTableAdapter() {
             return;
           }
 
-          if (event.type === 'region-change' || event.type === 'taxon-group-change') {
+          if (event.type === 'region-change' || event.type === 'higher-taxon-change') {
             const nextRegion = getEffectiveRegion(renderConfig);
             const nextTaxonGroupExternalKey = getEffectiveTaxonGroup(renderConfig);
 

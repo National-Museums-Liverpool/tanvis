@@ -175,8 +175,10 @@ describe('renderIncreasingSpeciesTable', () => {
 
     controlElement.dataset.visTaxonGroup = 'diptera';
     publishControlEvent('vc-control-increasing', {
-      type: 'taxon-group-change',
-      taxonGroup: 'diptera'
+      type: 'higher-taxon-change',
+      taxonGroup: 'diptera',
+      taxonOrder: '',
+      taxonFamily: ''
     });
 
     await new Promise((resolve) => setTimeout(resolve, 0));

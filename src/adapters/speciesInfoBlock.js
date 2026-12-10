@@ -6,6 +6,13 @@ import { createApiError, normalizeErrorMessage, parseJsonSafe } from '../utils/a
 import { createVisStatusReporter } from '../utils/visStatus.js';
 import { logApiRequest } from '../utils/apiRequest.js';
 import { resolveApiBase } from '../config/apiBase.js';
+import {
+  formatGbRarityStatus,
+  formatGbThreatStatus,
+  formatFrequencyTrend,
+  formatPercentage,
+  formatRarityCategory
+} from '../utils/taxonDisplay.js';
 
 const TAXON_STATS_RESOURCE = 'taxon-stats';
 const TAXON_YEAR_STATS_RESOURCE = 'taxon-year-stats';
@@ -386,15 +393,15 @@ function renderSpeciesInfoText(content, statsRows, region, aveRecsRows) {
     sortedRows,
     'occupied_square_percentage',
     region,
-    toDisplayPercentage
+    formatPercentage
   );
-  renderCountCell(content, nodes.frequencyTrendValueCell, sortedRows, 'frequency_trend_state', region, toDisplayValue);
+  renderCountCell(content, nodes.frequencyTrendValueCell, sortedRows, 'frequency_trend_state', region, formatFrequencyTrend);
   renderCountCell(content, nodes.firstRecordValueCell, sortedRows, 'first_record_date', region, toDisplayValue);
   renderCountCell(content, nodes.lastRecordValueCell, sortedRows, 'last_record_date', region, toDisplayValue);
   renderCountCell(content, nodes.aveRecsValueCell, aveRecsRows, 'average_records_per_year', region, toDisplayAverage);
-  const gbThreatStatus = toDisplayStatus(firstRow?.taxon__gb_red_list);
-  const gbRarityStatus = toDisplayGBStatus(firstRow?.taxon__gb_status);
-  const rarityCategory = toDisplayRarity(firstRow?.taxon__rarity_category);
+  const gbThreatStatus = formatGbThreatStatus(firstRow?.taxon__gb_red_list);
+  const gbRarityStatus = formatGbRarityStatus(firstRow?.taxon__gb_status);
+  const rarityCategory = formatRarityCategory(firstRow?.taxon__rarity_category);
 
   renderItalicCell(nodes.gbThreatStatusValueCell, content, gbThreatStatus);
   renderItalicCell(nodes.gbRarityStatusValueCell, content, gbRarityStatus);
@@ -407,14 +414,6 @@ function toDisplayAverage(value) {
     return '0';
   }
   return parsed.toFixed(0);
-}
-
-function toDisplayPercentage(value) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) {
-    return '0.0%';
-  }
-  return `${parsed.toFixed(1)}%`;
 }
 
 function toDisplayValue(value) {
@@ -456,7 +455,7 @@ function renderCountCell(content, cell, rows, key, region, formatValue = toDispl
 
   const orderedRows = sortStatsRowsForDisplay(rows, region);
   if (orderedRows.length === 0) {
-    appendCountEntry(cell, doc, formatValue(undefined), region ? formatVcLabel(region) : formatVcLabel(undefined));
+    appendCountEntry(cell, doc,     formatValue(undefined), region ? formatVcLabel(region) : formatVcLabel(undefined));
     return;
   }
 
@@ -553,77 +552,4 @@ function resolveRowVcValue(row) {
   }
 
   return undefined;
-}
-
-function toDisplayStatus(value) {
-  if (value === undefined || value === null || value === '') {
-    return 'None specified';
-  }
-  return translateStatusCode(String(value));
-}
-
-function toDisplayGBStatus(value) {
-  if (value === undefined || value === null || value === '') {
-    return 'None specified';
-  }
-
-  const statuses = String(value)
-    .split(';')
-    .map((status) => status.trim())
-    .filter(Boolean);
-
-  return statuses.length > 0
-    ? statuses.map(translateStatusCode).join('; ')
-    : 'None specified';
-}
-
-function translateStatusCode(value) {
-  switch (value) {
-    case 'DD':
-      return 'Data Deficient';
-    case 'LC':
-      return 'Least Concern';
-    case 'NT':
-      return 'Near Threatened';
-    case 'VU':
-      return 'Vulnerable';
-    case 'EN':
-      return 'Endangered';
-    case 'CR':
-      return 'Critically Endangered';
-    case 'RE':
-      return 'Regionally Extinct';
-    case 'EW':
-      return 'Extinct in the Wild';
-    case 'EX':
-      return 'Extinct';
-    case 'NE':
-      return 'Not Evaluated';
-    case 'NR':
-      return 'Nationally Rare';
-    case 'NS':
-      return 'Nationally Scarce';
-    default:
-      return String(value);
-  }
-}
-
-function toDisplayRarity(value) {
-  if (value === undefined || value === null || value === '') {
-    return 'None specified';
-  }
-  switch(value) {
-    case '1':
-      return 'Rare';
-    case '2':
-      return 'Scarce';
-    case '3':
-      return 'Uncommon';
-    case '4':
-      return 'Frequent';
-    case '5':
-      return 'Common';
-    default:
-      return String(value);
-  }
 }

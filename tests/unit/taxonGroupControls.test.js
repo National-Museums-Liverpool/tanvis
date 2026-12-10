@@ -103,8 +103,106 @@ describe('createTaxonGroupControls', () => {
     ]);
     expect(rootElement.dataset.visTaxonGroup).toBe('');
     expect(events).toContainEqual({
-      type: 'taxon-group-change',
-      taxonGroup: ''
+      type: 'higher-taxon-change',
+      taxonGroup: '',
+      taxonOrder: '',
+      taxonFamily: '',
+      taxonGroupName: ''
     });
+  });
+
+  it('automatically selects and publishes the only order and family options', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const requestUrl = new URL(url);
+      if (requestUrl.pathname.endsWith('/taxon-groups')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              { title: 'Flies', external_key: 'flies' },
+              { title: 'Beetles', external_key: 'beetles' }
+            ]
+          })
+        };
+      }
+
+      const rank = requestUrl.searchParams.get('taxon_rank__rank[eq]');
+      if (rank === 'order') {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [{ taxon_identifier: 'order-id', scientific_name: 'Diptera' }]
+          })
+        };
+      }
+
+      if (rank === 'family') {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [{ taxon_identifier: 'family-id', scientific_name: 'Syrphidae' }]
+          })
+        };
+      }
+
+      return { ok: true, json: async () => ({ data: [] }) };
+    });
+
+    const rootElement = document.createElement('div');
+    rootElement.id = 'higher-taxon-control';
+    rootElement.dataset.visGroupid = 'flies';
+    document.body.appendChild(rootElement);
+
+    const events = [];
+    const unsubscribe = subscribeToControl(rootElement.id, (event) => events.push(event));
+    const targetBody = createTaxonGroupControls({
+      rootElement,
+      apiBase: 'https://example.test/api/v1/',
+      showOrder: true,
+      showFamily: true,
+      showLabelMode: false
+    });
+    document.body.appendChild(targetBody);
+
+    const groupSelect = targetBody.querySelector('label select');
+    const orderSelect = targetBody.querySelector('[data-tanvis-controls="order"] select');
+    const familySelect = targetBody.querySelector('[data-tanvis-controls="family"] select');
+    await vi.waitFor(() => {
+      expect(groupSelect.options).toHaveLength(3);
+      expect(orderSelect.options).toHaveLength(2);
+      expect(familySelect.options).toHaveLength(2);
+      expect(orderSelect.value).toBe('order-id');
+      expect(familySelect.value).toBe('family-id');
+    });
+    expect(rootElement.dataset.visTaxonOrder).toBe('Diptera');
+    expect(rootElement.dataset.visTaxonFamily).toBe('Syrphidae');
+    await vi.waitFor(() => expect(events).toHaveLength(1));
+    expect(events[0]).toEqual({
+      type: 'higher-taxon-change',
+      taxonGroup: 'flies',
+      taxonOrder: 'Diptera',
+      taxonFamily: 'Syrphidae',
+      taxonGroupName: 'Flies'
+    });
+
+    const eventCount = events.length;
+    groupSelect.value = 'beetles';
+    groupSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(events).toHaveLength(eventCount);
+
+    await vi.waitFor(() => {
+      expect(orderSelect.value).toBe('order-id');
+      expect(familySelect.value).toBe('family-id');
+      expect(events).toHaveLength(eventCount + 1);
+    });
+    expect(events.at(-1)).toEqual({
+      type: 'higher-taxon-change',
+      taxonGroup: 'beetles',
+      taxonOrder: 'Diptera',
+      taxonFamily: 'Syrphidae',
+      taxonGroupName: 'Beetles'
+    });
+
+    unsubscribe();
   });
 });

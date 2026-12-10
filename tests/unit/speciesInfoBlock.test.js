@@ -17,8 +17,8 @@ describe('species info block', () => {
           grid_square_count: 45,
           occupied_square_percentage: 42.36,
           taxon__gb_red_list: 'Near Threatened',
-          taxon__gb_status: 'NR; NS; XX',
-          frequency_trend_state: 'Increasing',
+          taxon__gb_status: 'NR; None; NS; XX',
+          frequency_trend_state: 'Increasing_trend',
           first_record_date: '1999-04-12',
           last_record_date: '2025-06-01',
           geographic_region__higher_geography: null
@@ -75,13 +75,13 @@ describe('species info block', () => {
     expect(rows[3].children[1]?.textContent).toBe('123 (vc58)');
     expect(rows[4].children[1]?.textContent).toBe('45 (vc58)');
     expect(rows[5].children[1]?.textContent).toBe('42.4% (vc58)');
-    expect(rows[6].children[1]?.textContent).toBe('Increasing (vc58)');
+    expect(rows[6].children[1]?.textContent).toBe('Increasing trend (vc58)');
     expect(rows[7].children[1]?.textContent).toBe('1999-04-12 (vc58)');
     expect(rows[8].children[1]?.textContent).toBe('2025-06-01 (vc58)');
     expect(rows[9].children[1]?.textContent).toBe('12 (vc58)');
   });
 
-  it('does not use higher_geography_identifier filter when region is empty (all VCs)', async () => {
+  it('does not use higher_geography_identifier filter when region is empty (all regions)', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -110,13 +110,13 @@ describe('species info block', () => {
     expect(rows[0].children[1]?.textContent).toBe('Least Concern');
     expect(rows[1].children[1]?.textContent).toBe('None specified');
     expect(rows[2].children[1]?.textContent).toBe('None specified');
-    expect(rows[3].children[1]?.textContent).toBe('18 (all VCs), 5 (vc58), 6 (vc59), 7 (vc60)');
-    expect(rows[4].children[1]?.textContent).toBe('9 (all VCs), 2 (vc58), 3 (vc59), 4 (vc60)');
-    expect(rows[5].children[1]?.textContent).toBe('0.0% (all VCs), 0.0% (vc58), 0.0% (vc59), 0.0% (vc60)');
-    expect(rows[6].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
-    expect(rows[7].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
-    expect(rows[8].children[1]?.textContent).toBe('None specified (all VCs), None specified (vc58), None specified (vc59), None specified (vc60)');
-    expect(rows[9].children[1]?.textContent).toBe('2 (all VCs), 1 (vc58), 1 (vc59), 1 (vc60)');
+    expect(rows[3].children[1]?.textContent).toBe('18 (all regions), 5 (vc58), 6 (vc59), 7 (vc60)');
+    expect(rows[4].children[1]?.textContent).toBe('9 (all regions), 2 (vc58), 3 (vc59), 4 (vc60)');
+    expect(rows[5].children[1]?.textContent).toBe('0.0% (all regions), 0.0% (vc58), 0.0% (vc59), 0.0% (vc60)');
+    expect(rows[6].children[1]?.textContent).toBe('None specified (all regions), None specified (vc58), None specified (vc59), None specified (vc60)');
+    expect(rows[7].children[1]?.textContent).toBe('None specified (all regions), None specified (vc58), None specified (vc59), None specified (vc60)');
+    expect(rows[8].children[1]?.textContent).toBe('None specified (all regions), None specified (vc58), None specified (vc59), None specified (vc60)');
+    expect(rows[9].children[1]?.textContent).toBe('2 (all regions), 1 (vc58), 1 (vc59), 1 (vc60)');
   });
 
   it('uses the selected VC label when a filtered query returns no rows', async () => {
@@ -138,6 +138,8 @@ describe('species info block', () => {
     expect(rows[3].children[1]?.textContent).toBe('0 (vc59)');
     expect(rows[4].children[1]?.textContent).toBe('0 (vc59)');
     expect(rows[5].children[1]?.textContent).toBe('0.0% (vc59)');
+    expect(rows[0].children[1]?.textContent).toBe('None specified');
+    expect(rows[1].children[1]?.textContent).toBe('None specified');
     expect(rows[6].children[1]?.textContent).toBe('None specified (vc59)');
     expect(rows[7].children[1]?.textContent).toBe('None specified (vc59)');
     expect(rows[8].children[1]?.textContent).toBe('None specified (vc59)');

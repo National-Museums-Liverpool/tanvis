@@ -217,8 +217,12 @@ describe('control block species selector', () => {
     const groupSelect = element.querySelector('[data-tanvis-controls="taxon-groups"] select');
     const controlBody = orderSelect.parentElement.parentElement;
     const bodyChildren = Array.from(controlBody.children);
-    await vi.waitFor(() => expect(orderSelect.options).toHaveLength(2));
-    await vi.waitFor(() => expect(familySelect.options).toHaveLength(2));
+    await vi.waitFor(() => {
+      expect(orderSelect.options).toHaveLength(2);
+      expect(familySelect.options).toHaveLength(2);
+      expect(orderSelect.value).toBe('ORDER001');
+      expect(familySelect.value).toBe('FAMILY001');
+    });
     expect(bodyChildren.indexOf(groupSelect.parentElement)).toBeLessThan(bodyChildren.indexOf(orderSelect.parentElement));
     expect(bodyChildren.indexOf(orderSelect.parentElement)).toBeLessThan(bodyChildren.indexOf(familySelect.parentElement));
     expect(orderSelect.getAttribute('aria-label')).toBe('Order');
@@ -229,12 +233,19 @@ describe('control block species selector', () => {
     expect(orderRequests[0].searchParams.get('taxon_group__external_key[eq]')).toBeNull();
     expect(familySelect.parentElement.querySelector('label')).toBeNull();
     expect(familySelect.getAttribute('aria-label')).toBe('Family');
-    expect(familyRequests).toHaveLength(1);
+    expect(familyRequests).toHaveLength(2);
     expect(familyRequests[0].searchParams.get('include')).toBe('taxon-rank');
     expect(familyRequests[0].searchParams.get('taxon_rank__rank[eq]')).toBe('family');
     expect(familyRequests[0].searchParams.get('taxon_group__external_key[eq]')).toBeNull();
+    expect(familyRequests[1].searchParams.get('include')).toBe('parent-taxa,taxon-rank');
+    expect(familyRequests[1].searchParams.get('order__scientific_name')).toBe('Coleoptera');
     expect(familySelect.options[1].textContent).toBe('Apidae');
     expect(orderSelect.options[1].textContent).toBe('Coleoptera');
+    expect(getLatestControlEvent('vc-control-family')).toMatchObject({
+      taxonGroup: '',
+      taxonOrder: 'Coleoptera',
+      taxonFamily: 'Apidae'
+    });
 
     const vernacularInput = Array.from(element.querySelectorAll('input[type="radio"]'))
       .find((input) => input.value === 'vernacular');
@@ -244,32 +255,29 @@ describe('control block species selector', () => {
     expect(orderSelect.options[1].textContent).toBe('Coleoptera');
     expect(familySelect.options[1].textContent).toBe('Apidae');
     expect(orderRequests).toHaveLength(1);
-    expect(familyRequests).toHaveLength(1);
+    expect(familyRequests).toHaveLength(2);
 
     await vi.waitFor(() => expect(groupSelect.options).toHaveLength(2));
     groupSelect.value = 'bees';
     groupSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
     await vi.waitFor(() => expect(orderRequests).toHaveLength(2));
-    await vi.waitFor(() => expect(familyRequests).toHaveLength(2));
+    await vi.waitFor(() => expect(familyRequests).toHaveLength(4));
     expect(orderRequests[1].searchParams.get('include')).toBe('taxon-group,taxon-rank');
     expect(orderRequests[1].searchParams.get('taxon_rank__rank[eq]')).toBe('order');
     expect(orderRequests[1].searchParams.get('taxon_group__external_key[eq]')).toBe('bees');
-    expect(familyRequests[1].searchParams.get('include')).toBe('taxon-group,taxon-rank');
-    expect(familyRequests[1].searchParams.get('taxon_rank__rank[eq]')).toBe('family');
-    expect(familyRequests[1].searchParams.get('taxon_group__external_key[eq]')).toBe('bees');
-
-    await vi.waitFor(() => expect(orderSelect.options).toHaveLength(2));
-    const latestEventBeforeOrderSelection = getLatestControlEvent('vc-control-family');
-    orderSelect.value = 'ORDER001';
-    orderSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(getLatestControlEvent('vc-control-family')).toEqual(latestEventBeforeOrderSelection);
-
-    await vi.waitFor(() => expect(familyRequests).toHaveLength(3));
-    expect(familyRequests[2].searchParams.get('include')).toBe('parent-taxa,taxon-rank');
+    expect(familyRequests[2].searchParams.get('include')).toBe('taxon-group,taxon-rank');
     expect(familyRequests[2].searchParams.get('taxon_rank__rank[eq]')).toBe('family');
-    expect(familyRequests[2].searchParams.get('order__scientific_name')).toBe('Coleoptera');
-    expect(familyRequests[2].searchParams.has('taxon_group__external_key[eq]')).toBe(false);
+    expect(familyRequests[2].searchParams.get('taxon_group__external_key[eq]')).toBe('bees');
+    expect(familyRequests[3].searchParams.get('include')).toBe('parent-taxa,taxon-rank');
+    expect(familyRequests[3].searchParams.get('taxon_rank__rank[eq]')).toBe('family');
+    expect(familyRequests[3].searchParams.get('order__scientific_name')).toBe('Coleoptera');
+    expect(familyRequests[3].searchParams.has('taxon_group__external_key[eq]')).toBe(false);
+    expect(getLatestControlEvent('vc-control-family')).toMatchObject({
+      taxonGroup: 'bees',
+      taxonOrder: 'Coleoptera',
+      taxonFamily: 'Apidae'
+    });
   });
 
   it('restricts taxa search results to the selected taxon group', async () => {
@@ -338,10 +346,15 @@ describe('control block species selector', () => {
         return {
           ok: true,
           json: async () => ({
-            data: [{
-              taxon_identifier: rank === 'order' ? 'ORDER001' : 'FAMILY001',
-              scientific_name: rank === 'order' ? 'Coleoptera' : 'Apidae'
-            }]
+            data: rank === 'order'
+              ? [
+                { taxon_identifier: 'ORDER001', scientific_name: 'Coleoptera' },
+                { taxon_identifier: 'ORDER002', scientific_name: 'Diptera' }
+              ]
+              : [
+                { taxon_identifier: 'FAMILY001', scientific_name: 'Apidae' },
+                { taxon_identifier: 'FAMILY002', scientific_name: 'Vespidae' }
+              ]
           })
         };
       }
@@ -371,8 +384,8 @@ describe('control block species selector', () => {
     const familySelect = element.querySelector('[data-tanvis-controls="family"] select');
     const searchInput = element.querySelector('input.tanvis-species-search-input');
 
-    await vi.waitFor(() => expect(orderSelect.options).toHaveLength(2));
-    await vi.waitFor(() => expect(familySelect.options).toHaveLength(2));
+    await vi.waitFor(() => expect(orderSelect.options).toHaveLength(3));
+    await vi.waitFor(() => expect(familySelect.options).toHaveLength(3));
     searchInput.value = 'bee';
     searchInput.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 350));
