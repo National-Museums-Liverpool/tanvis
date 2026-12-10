@@ -3,10 +3,20 @@ import { createControlsPanel } from '../controls/panel.js';
 import { createRegionControls, normalizeRegionContractValue } from '../controls/regionControls.js';
 import { createTaxonGroupControls } from '../controls/taxonGroupControls.js';
 import { createSpeciesSearchControls } from '../controls/speciesSearchControls.js';
+import { createYearRangeControls } from '../controls/yearRangeControls.js';
 import { publishControlEvent } from '../controls/controlBus.js';
 import { resolveApiBase } from '../config/apiBase.js';
 
-const CONTROL_ELEMENT_TOKENS = new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
+const CONTROL_ELEMENT_TOKENS = new Set([
+  'region',
+  'groups',
+  'order',
+  'family',
+  'language',
+  'species',
+  'start-year',
+  'end-year'
+]);
 
 export function createControlBlockAdapter() {
   return {
@@ -41,6 +51,15 @@ export function createControlBlockAdapter() {
               region: normalizeRegionContractValue(value)
             });
           }
+        });
+      }
+
+      if (visibleControls.has('start-year') || visibleControls.has('end-year')) {
+        createYearRangeControls({
+          rootElement: element,
+          body,
+          showStartYear: visibleControls.has('start-year'),
+          showEndYear: visibleControls.has('end-year')
         });
       }
 

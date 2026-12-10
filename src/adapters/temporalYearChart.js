@@ -29,6 +29,11 @@ export function createTemporalYearChartAdapter() {
         region: getEffectiveRegion(config)
       };
 
+      element.__tanvisTemporalYearActiveYearRange = {
+        startYear: renderConfig.startYear,
+        endYear: renderConfig.endYear
+      };
+
       // Remember the currently selected region across taxon changes and
       // stats-type toggles, since renderConfig itself is captured once
       // at render time and would otherwise go stale.
@@ -36,7 +41,30 @@ export function createTemporalYearChartAdapter() {
 
       if (renderConfig.control) {
         const controlBusCleanup = subscribeToControl(renderConfig.control, (event) => {
-          if (!event || event.type !== 'region-change') {
+          if (!event) {
+            return;
+          }
+
+          if (event.type === 'year-range-change') {
+            const startYear = normalizeYearValue(event.startYear);
+            const endYear = normalizeYearValue(event.endYear);
+            if (!Number.isInteger(startYear) || !Number.isInteger(endYear)) {
+              console.error('Ignoring invalid year-range-change event for temporal year chart', event);
+              return;
+            }
+
+            const nextYearRange = { startYear, endYear };
+            element.__tanvisTemporalYearActiveYearRange = nextYearRange;
+            updateTemporalYearChartForSpecies(element, {
+              ...renderConfig,
+              ...nextYearRange,
+              region: element.__tanvisTemporalYearActiveRegion ?? renderConfig.region,
+              taxonId: element.dataset.visTaxonid || renderConfig.taxonId
+            });
+            return;
+          }
+
+          if (event.type !== 'region-change') {
             return;
           }
 
@@ -54,6 +82,7 @@ export function createTemporalYearChartAdapter() {
           element.dataset.visRegion = nextRegion === '' ? '' : String(nextRegion ?? '');
           updateTemporalYearChartForSpecies(element, {
             ...renderConfig,
+            ...getActiveYearRange(element, renderConfig),
             region: nextRegion,
             taxonId: element.dataset.visTaxonid || renderConfig.taxonId
           });
@@ -73,6 +102,7 @@ export function createTemporalYearChartAdapter() {
 
           updateTemporalYearChartForSpecies(element, {
             ...renderConfig,
+            ...getActiveYearRange(element, renderConfig),
             region: element.__tanvisTemporalYearActiveRegion ?? renderConfig.region,
             taxonId: speciesId
           });
@@ -171,11 +201,22 @@ function clearControlSubscriptions(element) {
   delete element.__tanvisControlId;
 }
 
+function getActiveYearRange(element, config) {
+  return element.__tanvisTemporalYearActiveYearRange || {
+    startYear: config.startYear,
+    endYear: config.endYear
+  };
+}
+
 async function updateTemporalYearChartForSpecies(element, config) {
   const brcCharts = getBrcChartsGlobal();
   const chartInstance = element.__tanvisTemporalYearChartInstance;
 
   element.__tanvisTemporalYearActiveRegion = config.region;
+  element.__tanvisTemporalYearActiveYearRange = {
+    startYear: config.startYear,
+    endYear: config.endYear
+  };
 
   if (!chartInstance || typeof chartInstance.setChartOpts !== 'function') {
     return createTemporalYearChartAdapter().render(element, config);

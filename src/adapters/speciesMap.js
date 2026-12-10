@@ -55,6 +55,12 @@ export function createSpeciesMapAdapter() {
         ...config,
         region: normalizedRegion
       };
+      element.__tanvisSpeciesMapConfig = {
+        ...renderConfig,
+        reuseExistingMap: false,
+        forceCreateMap: false,
+        reuseOccurrenceData: false
+      };
       const taxonIdSourceId = renderConfig.taxonIdSource || '';
       const shouldPreserveTaxonIdSourceSubscription = Boolean(
         element.__tanvisTaxonIdSourceCleanup &&
@@ -90,6 +96,8 @@ export function createSpeciesMapAdapter() {
         Array.isArray(cachedOccurrenceRows) &&
         cachedOccurrenceContext?.speciesCode === speciesCode &&
         cachedOccurrenceContext?.region === regionValue &&
+        cachedOccurrenceContext?.startYear === renderConfig.startYear &&
+        cachedOccurrenceContext?.endYear === renderConfig.endYear &&
         cachedOccurrenceContext?.apiBase === apiBase
       );
 
@@ -116,13 +124,38 @@ export function createSpeciesMapAdapter() {
       if (renderConfig.control) {
         if (!shouldPreserveControlSubscription) {
           const controlBusCleanup = subscribeToControl(renderConfig.control, (event) => {
-            if (!event || event.type !== 'region-change') {
+            if (!event) {
               return;
             }
 
-            const nextRegion = getEffectiveRegion(renderConfig);
-            const currentRegion = normalizeRegionContractValue(element.dataset.visRegion);
+            const currentConfig = element.__tanvisSpeciesMapConfig || renderConfig;
+            if (event.type === 'year-range-change') {
+              const startYear = normalizeSpeciesMapYear(event.startYear);
+              const endYear = normalizeSpeciesMapYear(event.endYear);
+              if (startYear === undefined || endYear === undefined) {
+                console.error('Ignoring invalid year-range-change event for species map', event);
+                return;
+              }
 
+              if (startYear === currentConfig.startYear && endYear === currentConfig.endYear) {
+                return;
+              }
+
+              createSpeciesMapAdapter().render(element, {
+                ...currentConfig,
+                startYear,
+                endYear,
+                taxonId: element.dataset.visTaxonid || currentConfig.taxonId
+              });
+              return;
+            }
+
+            if (event.type !== 'region-change') {
+              return;
+            }
+
+            const nextRegion = getEffectiveRegion(currentConfig);
+            const currentRegion = normalizeRegionContractValue(element.dataset.visRegion);
             if (nextRegion === currentRegion) {
               return;
             }
@@ -133,7 +166,7 @@ export function createSpeciesMapAdapter() {
               control: renderConfig.control || ''
             });
             createSpeciesMapAdapter().render(element, {
-              ...renderConfig,
+              ...currentConfig,
               region: nextRegion
             });
           });
@@ -152,10 +185,12 @@ export function createSpeciesMapAdapter() {
               return;
             }
 
+            const currentConfig = element.__tanvisSpeciesMapConfig || renderConfig;
             element.dataset.visTaxonid = speciesId;
             createSpeciesMapAdapter().render(element, {
-              ...renderConfig,
+              ...currentConfig,
               species: speciesId,
+              taxonId: speciesId,
               reuseExistingMap: true
             });
           });
@@ -224,6 +259,7 @@ export function createSpeciesMapAdapter() {
             elementId: element.id,
             eventTarget: element
           });
+          updateSpeciesMapDateRangeLabel(element, renderConfig.startYear, renderConfig.endYear);
         } finally {
           hideMapDataBusyIndicator(mapContainer, loadId);
         }
@@ -256,7 +292,9 @@ export function createSpeciesMapAdapter() {
             apiBase,
             speciesCode,
             region: renderConfig.region,
-            taxonInfo
+            taxonInfo,
+            startYear: renderConfig.startYear,
+            endYear: renderConfig.endYear
           });
 
           if (element.__tanvisSpeciesMapLoadId !== loadId) {
@@ -275,6 +313,8 @@ export function createSpeciesMapAdapter() {
             apiBase,
             speciesCode,
             region: regionValue,
+            startYear: renderConfig.startYear,
+            endYear: renderConfig.endYear,
             rank: taxonInfo?.rank ?? null
           };
 
@@ -303,6 +343,7 @@ export function createSpeciesMapAdapter() {
             elementId: element.id,
             eventTarget: element
           });
+          updateSpeciesMapDateRangeLabel(element, renderConfig.startYear, renderConfig.endYear);
         } catch (error) {
           if (element.__tanvisSpeciesMapLoadId !== loadId) {
             return;
@@ -523,7 +564,8 @@ function renderMapControlGroup(mapElement, options) {
   if (showDownloadButton) {
     rowChildren.push(createDownloadButton({
       map: options.map,
-      getDataProviders: () => hostElement.__tanvisSpeciesMapDataProviders
+      getDataProviders: () => hostElement.__tanvisSpeciesMapDataProviders,
+      getDateRangeText: () => hostElement.querySelector('[data-tanvis-species-map-date-range]')?.textContent
     }));
   }
 
@@ -666,7 +708,7 @@ function getEffectiveTaxonGroup(config) {
   return controlElement?.dataset?.visTaxonGroup || '';
 }
 
-async function fetchSpeciesOccurrences({ apiBase, speciesCode, region, taxonInfo }) {
+async function fetchSpeciesOccurrences({ apiBase, speciesCode, region, taxonInfo, startYear, endYear }) {
   if (!speciesCode) {
     return [];
   }
@@ -681,6 +723,15 @@ async function fetchSpeciesOccurrences({ apiBase, speciesCode, region, taxonInfo
 
     if (region) {
       pageUrl.searchParams.set('higher_geography_identifier[eq]', String(region));
+    }
+
+    const startDate = formatSpeciesMapDateBoundary(startYear, '01-01');
+    const endDate = formatSpeciesMapDateBoundary(endYear, '12-31');
+    if (startDate) {
+      pageUrl.searchParams.set('from_date[gte]', startDate);
+    }
+    if (endDate) {
+      pageUrl.searchParams.set('to_date[lte]', endDate);
     }
 
     pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT));
@@ -698,6 +749,50 @@ async function fetchSpeciesOccurrences({ apiBase, speciesCode, region, taxonInfo
   }
 
   return rows;
+}
+
+function formatSpeciesMapDateBoundary(value, monthAndDay) {
+  const year = normalizeSpeciesMapYear(value);
+  return year === undefined ? undefined : `${year}-${monthAndDay}`;
+}
+
+function normalizeSpeciesMapYear(value) {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+
+  const year = Number(value);
+  return Number.isInteger(year) && year >= 1000 && year <= 3000
+    ? year
+    : undefined;
+}
+
+function updateSpeciesMapDateRangeLabel(element, startYear, endYear) {
+  let label = element.querySelector('[data-tanvis-species-map-date-range]');
+  if (!label) {
+    label = document.createElement('small');
+    label.dataset.tanvisSpeciesMapDateRange = '';
+    label.className = 'tanvis-species-map-date-range';
+  }
+
+  const mapContainer = element.__tanvisSpeciesMapContainer;
+  if (mapContainer?.parentNode === element) {
+    element.insertBefore(label, mapContainer.nextSibling);
+  } else {
+    element.appendChild(label);
+  }
+
+  const startDate = formatSpeciesMapDateBoundary(startYear, '01-01');
+  const endDate = formatSpeciesMapDateBoundary(endYear, '12-31');
+  if (startDate && endDate) {
+    label.textContent = `Records shown: ${startDate} to ${endDate}`;
+  } else if (startDate) {
+    label.textContent = `Records shown from ${startDate} onwards`;
+  } else if (endDate) {
+    label.textContent = `Records shown through ${endDate}`;
+  } else {
+    label.textContent = 'Records shown for all dates';
+  }
 }
 
 function updateSpeciesMapDataProviders(element, rows) {

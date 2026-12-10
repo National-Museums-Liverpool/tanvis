@@ -1,4 +1,4 @@
-import { clearElement } from '../utils/dom.js';
+import { clearElement, setTextWithEmphasis } from '../utils/dom.js';
 import { createLinkColumns } from '../utils/tableLink.js';
 import { getLatestControlEvent, subscribeToControl } from '../controls/controlBus.js';
 import { createApiError, normalizeErrorMessage, parseJsonSafe } from '../utils/apiError.js';
@@ -9,6 +9,12 @@ import { resolveRegionSelectionKey } from './map/common.js';
 import { normalizeRegionContractValue } from '../controls/regionControls.js';
 import { getRegionApiIdentifier, formatRegionLabel } from '../utils/region.js';
 import { parseTaxonGroupDisplayNames } from '../utils/taxonGroupLabels.js';
+import {
+  getEffectiveTaxonFilter,
+  getHigherTaxonSummaryParts,
+  getTaxonFilterIdentity,
+  getTaxonGroupExternalKey
+} from '../utils/higherTaxonFilter.js';
 
 const TAXON_STATS_RESOURCE = 'taxon-stats';
 const DEFAULT_PAGE_SIZE = 10;
@@ -43,12 +49,15 @@ export function createIncreasingSpeciesTableAdapter() {
       const topN = parseTopN(renderConfig.topN) ?? DEFAULT_TOP_N;
       const apiBase = resolveApiBase();
       const higherGeographyIdentifier = regionToHigherGeographyIdentifier(renderConfig.region);
-      const taxonGroupExternalKey = getEffectiveTaxonGroup(renderConfig);
+      const taxonFilter = getEffectiveTaxonFilter(renderConfig);
+      const taxonGroupExternalKey = getTaxonGroupExternalKey(taxonFilter);
+      const taxonFilterIdentity = getTaxonFilterIdentity(taxonFilter);
       const effectiveLabelMode = getEffectiveLabelMode(renderConfig);
       const loadId = (element.__tanvisIncreasingLoadId || 0) + 1;
       element.__tanvisIncreasingLoadId = loadId;
       element.dataset.visRegion = renderConfig.region;
       element.dataset.visTaxonGroup = taxonGroupExternalKey;
+      element.__tanvisTaxonFilterIdentity = taxonFilterIdentity;
       element.dataset.visTaxonGroupLabelMode = effectiveLabelMode;
       const pageSize = getConfiguredPageSize(renderConfig);
 
@@ -60,14 +69,18 @@ export function createIncreasingSpeciesTableAdapter() {
 
           if (event.type === 'region-change' || event.type === 'higher-taxon-change') {
             const nextRegion = getEffectiveRegion(renderConfig);
-            const nextTaxonGroupExternalKey = getEffectiveTaxonGroup(renderConfig);
+            const nextTaxonFilter = getEffectiveTaxonFilter(renderConfig);
+            const nextTaxonGroupExternalKey = getTaxonGroupExternalKey(nextTaxonFilter);
+            const nextTaxonFilterIdentity = getTaxonFilterIdentity(nextTaxonFilter);
 
-            if (nextRegion === element.dataset.visRegion && nextTaxonGroupExternalKey === (element.dataset.visTaxonGroup || '')) {
+            if (nextRegion === element.dataset.visRegion
+              && nextTaxonFilterIdentity === element.__tanvisTaxonFilterIdentity) {
               return;
             }
 
             element.dataset.visRegion = nextRegion === '' ? '' : String(nextRegion);
             element.dataset.visTaxonGroup = nextTaxonGroupExternalKey;
+            element.__tanvisTaxonFilterIdentity = nextTaxonFilterIdentity;
             createIncreasingSpeciesTableAdapter().render(element, {
               ...renderConfig,
               region: nextRegion
@@ -97,10 +110,15 @@ export function createIncreasingSpeciesTableAdapter() {
       }
 
       clearElement(element);
-      const summary = createSummary(topN, 0, renderConfig.region);
+      const summary = createSummary(topN, 0, renderConfig.region, taxonFilter);
       element.appendChild(summary);
       element.__tanvisSummaryElement = summary;
-      element.__tanvisSummaryState = { topN, region: renderConfig.region, taxonGroupInfo: null };
+      element.__tanvisSummaryState = {
+        topN,
+        region: renderConfig.region,
+        taxonFilter,
+        taxonGroupInfo: null
+      };
 
       if (taxonGroupExternalKey) {
         resolveTaxonGroupInfo(apiBase, taxonGroupExternalKey).then((taxonGroupInfo) => {
@@ -124,7 +142,7 @@ export function createIncreasingSpeciesTableAdapter() {
             apiBase,
             topN,
             higherGeographyIdentifier,
-            taxonGroupExternalKey,
+            taxonFilter,
             pageNumber,
             pageSize: requestedPageSize,
             sort: renderConfig.sort,
@@ -197,16 +215,19 @@ function rerenderTableRows(element, { labelMode }) {
   element.__tanvisLatestRows = remappedRows;
 }
 
-function createSummary(topN, count, region, taxonGroupName) {
+function createSummary(topN, count, region, taxonFilter) {
   const summary = document.createElement('div');
   summary.classList.add('tanvis-table-header-text');
-  summary.textContent = buildSummaryText(topN, region, taxonGroupName);
+  setTextWithEmphasis(summary, buildSummaryParts(topN, region, taxonFilter, ''));
   return summary;
 }
 
-function buildSummaryText(topN, region, taxonGroupName) {
-  const suffix = taxonGroupName ? ` for taxon group ${taxonGroupName}` : '';
-  return `Top ${topN} species by frequency trend for ${formatTableRegionLabel(region)}${suffix}`;
+function buildSummaryParts(topN, region, taxonFilter, taxonGroupName) {
+  return [
+    `Top ${topN} species by frequency trend for `,
+    { emphasis: formatTableRegionLabel(region) },
+    ...getHigherTaxonSummaryParts(taxonFilter, taxonGroupName)
+  ];
 }
 
 function refreshSummary(element, labelMode) {
@@ -217,7 +238,12 @@ function refreshSummary(element, labelMode) {
   }
 
   const taxonGroupName = state.taxonGroupInfo ? formatGroupName(state.taxonGroupInfo, labelMode) : '';
-  summary.textContent = buildSummaryText(state.topN, state.region, taxonGroupName);
+  setTextWithEmphasis(summary, buildSummaryParts(
+    state.topN,
+    state.region,
+    state.taxonFilter,
+    taxonGroupName
+  ));
 }
 
 function formatTableRegionLabel(region) {
@@ -296,7 +322,7 @@ function getTabulatorGlobal() {
   return window.Tabulator || null;
 }
 
-async function buildIncreasingSpeciesRecordsPage({ apiBase, topN, higherGeographyIdentifier, taxonGroupExternalKey, pageNumber, pageSize, sort, labelMode = 'scientific' }) {
+async function buildIncreasingSpeciesRecordsPage({ apiBase, topN, higherGeographyIdentifier, taxonFilter, pageNumber, pageSize, sort, labelMode = 'scientific' }) {
   const effectiveTopN = Math.max(0, Math.floor(topN ?? DEFAULT_TOP_N));
   const effectivePageSize = Math.max(1, Math.floor(pageSize ?? DEFAULT_PAGE_SIZE));
   const offset = (pageNumber - 1) * effectivePageSize;
@@ -312,7 +338,7 @@ async function buildIncreasingSpeciesRecordsPage({ apiBase, topN, higherGeograph
   }
 
   const limit = Math.min(effectivePageSize, Math.max(1, effectiveTopN - offset));
-  const payload = await fetchTaxonStats({ apiBase, topN, higherGeographyIdentifier, taxonGroupExternalKey, sort, limit, offset });
+  const payload = await fetchTaxonStats({ apiBase, topN, higherGeographyIdentifier, taxonFilter, sort, limit, offset });
   const taxonStatsRows = getListData(payload);
   const rankedRows = taxonStatsRows.slice(0, effectiveTopN - offset);
 
@@ -380,14 +406,16 @@ async function fetchTaxonGroupsMap(apiBase) {
   }
 }
 
-async function fetchTaxonStats({ apiBase, topN, higherGeographyIdentifier, taxonGroupExternalKey, sort, limit, offset }) {
+async function fetchTaxonStats({ apiBase, topN, higherGeographyIdentifier, taxonFilter, sort, limit, offset }) {
   const resourceUrl = resolveResourceUrl(apiBase, TAXON_STATS_RESOURCE);
   const pageUrl = new URL(resourceUrl.toString());
-  pageUrl.searchParams.set('include', 'taxon, taxon-group, taxon-rank');
+  pageUrl.searchParams.set('include', taxonFilter && taxonFilter.key !== 'taxon_group__external_key[eq]'
+    ? 'taxon, taxon-group, taxon-rank, parent-taxa'
+    : 'taxon, taxon-group, taxon-rank');
   const vcId = higherGeographyIdentifier === undefined ? null : higherGeographyIdentifier;
   pageUrl.searchParams.set('higher_geography_identifier[eq]', String(vcId));
-  if (taxonGroupExternalKey) {
-    pageUrl.searchParams.set('taxon_group__external_key[eq]', taxonGroupExternalKey);
+  if (taxonFilter) {
+    pageUrl.searchParams.set(taxonFilter.key, taxonFilter.value);
   }
   pageUrl.searchParams.set('taxon_rank__rank[eq]', 'Species');
   pageUrl.searchParams.set('sort', sort === 'records' ? '-occurrences_count' : sort === 'tetrads' ? '-grid_square_count' : sort === 'group' ? 'taxon_group__title' : '-frequency_trend');
@@ -501,22 +529,6 @@ function getEffectiveRegion(config) {
   }
 
   return normalizeRegionContractValue(config.region);
-}
-
-function getEffectiveTaxonGroup(config) {
-  if (typeof document === 'undefined') {
-    return config?.groupId || '';
-  }
-
-  const controlElement = config.control ? document.getElementById(config.control) : null;
-  if (controlElement && Object.prototype.hasOwnProperty.call(controlElement.dataset, 'visTaxonGroup')) {
-    const controlGroupValue = controlElement.dataset.visTaxonGroup || '';
-    if (controlGroupValue) {
-      return controlGroupValue;
-    }
-  }
-
-  return config?.groupId || '';
 }
 
 function getConfiguredPageSize(config) {

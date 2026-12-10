@@ -100,6 +100,7 @@ function getMapTypeSwitchName(mapElement, fallbackId) {
 export function createDownloadButton({
   map,
   getDataProviders,
+  getDateRangeText,
   controlClassName = 'tanvis-map-download-button'
 } = {}) {
   const basePath = resolveAssetBase();
@@ -116,8 +117,14 @@ export function createDownloadButton({
     }
 
     try {
+      const dateRangeText = typeof getDateRangeText === 'function'
+        ? String(getDateRangeText() || '').trim()
+        : '';
       const svgInfo = {
-        text: "Map produced by Tanyptera Project using data from iRecord and NBN Atlas.",
+        text: [
+          'Map produced by Tanyptera Project using data from iRecord and NBN Atlas.',
+          dateRangeText
+        ].filter(Boolean).join('\n'),
         margin: 10,
         img: `${basePath}data/images/logo2.png`
       };

@@ -297,7 +297,16 @@ const RULES = {
       if (typeof(value) === 'undefined' || value === null || value === '') {
         ret.value = rule.defaultValue;
       } else {
-        const allowedVals = new Set(['region', 'groups', 'order', 'family', 'language', 'species']);
+        const allowedVals = new Set([
+          'region',
+          'groups',
+          'order',
+          'family',
+          'language',
+          'species',
+          'start-year',
+          'end-year'
+        ]);
         const vals = value.split(/\s+/).map((token) => token.trim()).filter(Boolean);
         const hasInvalid = vals.some((token) => !allowedVals.has(token));
         if (hasInvalid) {
@@ -310,7 +319,7 @@ const RULES = {
       return ret;
     },
     defaultValue: 'region groups order family language species',
-    info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, order, family, language, species.`
+    info: `A space-separated list of control-block sections to show. Allowed values are: region, groups, order, family, language, species, start-year, end-year. The year controls are not shown by default.`
   }),
   regions: createRule({
     key: 'regions',
@@ -419,14 +428,16 @@ const RULES = {
     datasetName: 'visOrderName',
     parseAndValidate: parseAndValidateString,
     exampleValue: 'Lepidoptera',
-    info: `The order name to filter the data by or initialise the control block.`
+    info: `The order name to filter the data by or initialise the control block. Note that
+    this takes priority over the group ID if both are specified.`
   }),
   familyName: createRule({
     key: 'familyName',
     datasetName: 'visFamilyName',
     parseAndValidate: parseAndValidateString,
     exampleValue: 'Nymphalidae',
-    info: `The family name to filter the data by or initialise the control block.`
+    info: `The family name to filter the data by or initialise the control block. Note that
+    this takes priority over the order name and group ID if either specified.`
   }),
   language: createRule({
     key: 'language',
@@ -851,14 +862,14 @@ const RULES = {
 const VIS_TYPE_RULE_SETS = {
   'control-block': ['region', 'regions', 'groupId', 'language','controlElements', 'showDataOptsToggle', 'showDataOptsExpanded'],
   'species-identifier': ['taxonId'],
-  'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
+  'species-map': ['taxonId', 'taxonIdSource', 'control', 'region', 'startYear', 'endYear', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
   'data-providers': ['providerSource', 'fontSize', 'providerStyle'],
   'grid-stats-map': ['gridStatsType', 'control', 'region', 'downloadButton', 'hectads', 'mapType', 'boundaries', 'dotShape', 'dotColour', 'transformation', 'expand', 'width', 'height'],
   'temporal-year-chart': ['taxonId', 'temporalStatsType', 'taxonIdSource', 'chartType', 'recordsColour', 'squaresColour','startYear', 'endYear', 'region', 'control', 'expand', 'width', 'height'],
-  'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'recordsColour','region', 'control', 'expand', 'width', 'height'],
-  'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
-  'increasing-species-table': ['topN', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
-  'species-absent-table': ['year', 'region', 'groupId', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
+  'temporal-phenology-chart': ['taxonId', 'taxonIdSource', 'chartType', 'recordsColour','region', 'control', 'startYear', 'endYear', 'expand', 'width', 'height'],
+  'new-species-table': ['startDate', 'endDate', 'region', 'groupId', 'orderName', 'familyName', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
+  'increasing-species-table': ['topN', 'region', 'groupId', 'orderName', 'familyName', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
+  'species-absent-table': ['year', 'region', 'groupId', 'orderName', 'familyName', 'language','control', 'pageSize', 'sort', 'link', 'tableResponsive'],
   'taxonomy-checklist-table': ['region', 'groupId', 'orderName', 'familyName', 'control', 'downloadButton', 'taxonomyChecklistPageSize', 'tableResponsive'],
   'species-name-block': ['taxonId', 'taxonIdSource', 'primaryName', 'secondaryName', 'authority'],
   'species-remarks-block': ['taxonId', 'taxonIdSource'],
@@ -871,9 +882,9 @@ const VIS_TYPE_RULE_SETS = {
 };
 
 const VIS_TYPE_DESCRIPTIONS = {
-  'control-block': `A control block for selecting geographic region, taxon group, order, family, language and taxon.
+  'control-block': `A control block for selecting geographic region, taxon group, order, family, language, year range and taxon.
     Any visualisations on the page can subscribe to it to control their data and rendering.
-    The six elements of the control block can be shown or hidden individually.`,
+    The elements of the control block can be shown or hidden individually.`,
   'species-identifier': `This is not a visualisation itself but a hidden element that can be 
     used to identify a taxon and provide its taxonId to other visualisations. It provides
     a way to specify a taxonId once and have several visualisations on the page respond to it. 

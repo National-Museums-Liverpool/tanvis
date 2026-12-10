@@ -42,6 +42,8 @@ describe('renderTemporalPhenologyChart', () => {
       chartType: 'bar',
       recordsColour: '#9333ea',
       region: 'mb',
+      startYear: 2020,
+      endYear: 2020,
       width: 500,
       height: 300
     });
@@ -52,6 +54,8 @@ describe('renderTemporalPhenologyChart', () => {
     expect(requestUrl.pathname).toBe('/api/v1/occurrences');
     expect(requestUrl.searchParams.get('taxon_identifier[eq]')).toBe('NHMSYS0001234567');
     expect(requestUrl.searchParams.get('higher_geography_identifier[eq]')).toBe('MB');
+    expect(requestUrl.searchParams.get('from_date[gte]')).toBe('2020-01-01');
+    expect(requestUrl.searchParams.get('to_date[lte]')).toBe('2020-12-31');
     expect(requestUrl.searchParams.get('limit')).toBe('10000');
     expect(requestUrl.searchParams.get('offset')).toBe('0');
 
@@ -64,6 +68,7 @@ describe('renderTemporalPhenologyChart', () => {
       margin: { left: 40 },
       width: 500,
       height: 300,
+      footer: 'Records from 2020-01-01 to 2020-12-31',
       metrics: [{ prop: 'count', label: 'Records (MBB)', colour: '#9333ea' }]
     });
     expect(options).not.toHaveProperty('axisLeftLabel');
@@ -167,5 +172,58 @@ describe('renderTemporalPhenologyChart', () => {
     pendingResponses[2]({ ok: true, json: async () => ({ data: [] }) });
     await vi.waitFor(() => expect(chartInstance.setChartOpts).toHaveBeenCalledTimes(2));
     expect(element.querySelector('[data-tanvis-phenology-loading]')).toBeNull();
+  });
+
+  it('filters and refreshes for linked year-range changes', async () => {
+    window.d3 = {};
+    const chartInstance = { setChartOpts: vi.fn() };
+    const temporal = vi.fn(() => chartInstance);
+    window.brccharts = { temporal };
+    document.head.innerHTML += '<link rel="stylesheet" href="brccharts.umd.css">';
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] })
+    });
+
+    const control = document.createElement('div');
+    control.id = 'phenology-year-control';
+    control.dataset.visRegion = '58';
+    document.body.appendChild(control);
+
+    const element = document.createElement('div');
+    element.id = 'phenology-year-chart';
+    document.body.appendChild(element);
+
+    renderTemporalPhenologyChart(element, {
+      type: 'temporal-phenology-chart',
+      taxonId: 'TAXON-1',
+      control: control.id,
+      startYear: 2018,
+      endYear: 2020
+    });
+
+    await vi.waitFor(() => expect(temporal).toHaveBeenCalledTimes(1));
+    const initialUrl = new URL(fetchMock.mock.calls[0][0]);
+    expect(initialUrl.searchParams.get('from_date[gte]')).toBe('2018-01-01');
+    expect(initialUrl.searchParams.get('to_date[lte]')).toBe('2020-12-31');
+    expect(temporal.mock.calls[0][0].footer).toBe('Records from 2018-01-01 to 2020-12-31');
+
+    publishControlEvent(control.id, {
+      type: 'year-range-change',
+      startYear: 2021,
+      endYear: 2023
+    });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(chartInstance.setChartOpts).toHaveBeenCalledTimes(1));
+
+    const updatedUrl = new URL(fetchMock.mock.calls[1][0]);
+    expect(updatedUrl.searchParams.get('from_date[gte]')).toBe('2021-01-01');
+    expect(updatedUrl.searchParams.get('to_date[lte]')).toBe('2023-12-31');
+    expect(chartInstance.setChartOpts.mock.calls[0][0].footer).toBe('Records from 2021-01-01 to 2023-12-31');
+
+    element.__tanvisTemporalPhenologyControlCleanup?.();
+    control.remove();
   });
 });

@@ -618,6 +618,84 @@ describe('control block species selector', () => {
     expect(element.querySelector('select.tanvis-controls-select')).toBeNull();
     expect(element.querySelector('input[type="radio"][value="scientific"]')).toBeNull();
     expect(element.querySelector('input.tanvis-species-search-input')).toBeNull();
+    expect(element.querySelector('[data-tanvis-controls="set-year-range"]')).toBeNull();
+  });
+
+  it('renders configured year inputs with defaults and publishes a numeric range on Set', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const currentYear = new Date().getFullYear();
+    const element = document.createElement('div');
+    element.id = 'year-range-control';
+    document.body.appendChild(element);
+
+    createControlBlockAdapter().render(element, {
+      controlElements: 'start-year end-year'
+    });
+
+    const startInput = element.querySelector('[data-tanvis-controls="start-year"] input');
+    const endInput = element.querySelector('[data-tanvis-controls="end-year"] input');
+    const setButton = element.querySelector('[data-tanvis-controls="set-year-range"]');
+
+    expect(startInput).not.toBeNull();
+    expect(endInput).not.toBeNull();
+    expect(startInput.value).toBe('2000');
+    expect(endInput.value).toBe(String(currentYear));
+    for (const input of [startInput, endInput]) {
+      expect(input.type).toBe('number');
+      expect(input.min).toBe('1600');
+      expect(input.max).toBe(String(currentYear));
+      expect(input.step).toBe('1');
+    }
+    expect(setButton.textContent).toBe('Set start & end years');
+    expect(startInput.getAttribute('aria-label')).toBe('Start year');
+    expect(endInput.getAttribute('aria-label')).toBe('End year');
+    expect(getLatestControlEvent('year-range-control')).toBeUndefined();
+
+    startInput.value = '1995';
+    endInput.value = String(currentYear - 1);
+    setButton.click();
+
+    expect(getLatestControlEvent('year-range-control')).toEqual({
+      type: 'year-range-change',
+      startYear: 1995,
+      endYear: currentYear - 1
+    });
+    expect(logSpy).toHaveBeenCalledWith({
+      startYear: 1995,
+      endYear: currentYear - 1
+    });
+  });
+
+  it.each(['start-year', 'end-year'])('shows the matching Set label and publishes the default for the omitted %s control', (token) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const currentYear = new Date().getFullYear();
+    const controlId = `year-only-${token}`;
+    const element = document.createElement('div');
+    element.id = controlId;
+    document.body.appendChild(element);
+
+    createControlBlockAdapter().render(element, {
+      controlElements: token
+    });
+
+    const visibleInput = element.querySelector(`[data-tanvis-controls="${token}"] input`);
+    const omittedToken = token === 'start-year' ? 'end-year' : 'start-year';
+    const setButton = element.querySelector('[data-tanvis-controls="set-year-range"]');
+
+    expect(visibleInput).not.toBeNull();
+    expect(visibleInput.value).toBe(token === 'start-year' ? '2000' : String(currentYear));
+    expect(element.querySelector(`[data-tanvis-controls="${omittedToken}"]`)).toBeNull();
+    expect(setButton.textContent).toBe(token === 'start-year' ? 'Set start year' : 'Set end year');
+    expect(visibleInput.getAttribute('aria-label')).toBe(token === 'start-year' ? 'Start year' : 'End year');
+    expect(element.querySelector(`[data-tanvis-controls="${token}"]`).textContent).toBe('');
+    visibleInput.value = token === 'start-year' ? '1990' : String(currentYear - 1);
+    setButton.click();
+
+    expect(getLatestControlEvent(controlId)).toEqual({
+      type: 'year-range-change',
+      startYear: token === 'start-year' ? 1990 : 2000,
+      endYear: token === 'start-year' ? currentYear : currentYear - 1
+    });
   });
 
   it('offers configured regions with uppercase named-region labels and MBB for MB', () => {

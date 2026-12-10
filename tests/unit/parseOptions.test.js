@@ -195,6 +195,27 @@ describe('parseOptions', () => {
     });
   });
 
+  it('reads order and family attributes for all species tables', () => {
+    const tableTypes = [
+      'new-species-table',
+      'increasing-species-table',
+      'species-absent-table'
+    ];
+
+    for (const type of tableTypes) {
+      const element = document.createElement('div');
+      element.dataset.visType = type;
+      element.dataset.visOrderName = 'Lepidoptera';
+      element.dataset.visFamilyName = 'Nymphalidae';
+
+      expect(parseOptions(element)).toMatchObject({
+        type,
+        orderName: 'Lepidoptera',
+        familyName: 'Nymphalidae'
+      });
+    }
+  });
+
   it('resolves relative end dates to the actual last day of the month', () => {
     vi.useFakeTimers();
     try {

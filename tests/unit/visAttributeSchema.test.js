@@ -14,7 +14,9 @@ describe('getVisAttributeSchema', () => {
     expect(schema.rules.find((rule) => rule.key === 'dotColour')).toMatchObject({ defaultValue: 'black' });
     expect(schema.rules.find((rule) => rule.key === 'transformation')).toMatchObject({ defaultValue: 'none' });
     expect(schema.rules.find((rule) => rule.key === 'dotShape')).toMatchObject({ defaultValue: 'circle' });
-    expect(schema.rules.map((rule) => rule.key)).toEqual(expect.arrayContaining(['control', 'taxonId', 'region', 'mapType']));
+    expect(schema.rules.map((rule) => rule.key)).toEqual(expect.arrayContaining([
+      'control', 'taxonId', 'region', 'startYear', 'endYear', 'mapType'
+    ]));
     expect(schema.rules.find((rule) => rule.key === 'species')).toBeUndefined();
   });
 
@@ -35,13 +37,16 @@ describe('getVisAttributeSchema', () => {
     expect(schema.rules.map((rule) => rule.key)).toContain('region');
   });
 
-  it('allows order and family control sections and includes them by default', () => {
+  it('allows order, family and year control sections without enabling year controls by default', () => {
     const schema = getVisAttributeSchema('control-block');
     const rule = schema.rules.find((item) => item.key === 'controlElements');
 
     expect(rule.defaultValue).toBe('region groups order family language species');
     expect(rule.parseAndValidate('family', {}, {}, document.createElement('div'), rule).value).toBe('family');
     expect(rule.parseAndValidate('order', {}, {}, document.createElement('div'), rule).value).toBe('order');
+    expect(rule.parseAndValidate(
+      'start-year end-year', {}, {}, document.createElement('div'), rule
+    ).value).toBe('start-year end-year');
   });
 
   it('exposes boundaries for map-based visualisations but not temporal-year-chart', () => {

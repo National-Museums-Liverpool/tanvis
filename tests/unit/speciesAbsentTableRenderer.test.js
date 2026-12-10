@@ -88,6 +88,7 @@ describe('renderSpeciesAbsentTable', () => {
     expect(header).not.toBeNull();
     expect(header?.tagName).toBe('DIV');
     expect(header?.textContent).toContain('for vc59');
+    expect(Array.from(header.querySelectorAll('em'), (node) => node.textContent)).toEqual(['2024', 'vc59']);
   });
 
   it('emits taxon-identified with speciesId on row click', async () => {
@@ -235,9 +236,16 @@ describe('renderSpeciesAbsentTable', () => {
       };
     };
 
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: [] })
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const isTaxonGroupsRequest = new URL(String(input)).pathname.endsWith('/taxon-groups');
+      return {
+        ok: true,
+        json: async () => ({
+          data: isTaxonGroupsRequest
+            ? [{ external_key: 'diptera', title: 'Diptera', friendly: 'Flies' }]
+            : []
+        })
+      };
     });
 
     const element = document.createElement('div');
@@ -253,6 +261,10 @@ describe('renderSpeciesAbsentTable', () => {
     // ahead of the data request, so search all calls rather than assuming index 0.
     const requestedUrls = fetchMock.mock.calls.map((call) => String(call[0]));
     expect(requestedUrls.some((url) => url.includes('taxon_group__external_key%5Beq%5D=diptera'))).toBe(true);
+    const summary = element.querySelector('.tanvis-table-header-text');
+    expect(summary?.textContent).toContain('for taxon group Diptera');
+    expect(Array.from(summary.querySelectorAll('em'), (node) => node.textContent))
+      .toEqual(['2024', 'all regions', 'Diptera']);
   });
 
   it('includes control-block taxon-group and refetches when the group changes', async () => {
@@ -297,6 +309,142 @@ describe('renderSpeciesAbsentTable', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain('taxon_group__external_key%5Beq%5D=diptera');
     expect(String(fetchMock.mock.calls[1][0])).toContain('include=taxon');
+  });
+
+  it('uses only endYear from year-range-change and preserves it when the region changes', async () => {
+    window.Tabulator = function Tabulator(container, options) {
+      container.dataset.tabulatorMounted = 'true';
+      void options.ajaxRequestFunc('custom_handler', {}, { page: 1, size: 10 });
+      return {
+        on() {}
+      };
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] })
+    });
+
+    const controlElement = document.createElement('div');
+    controlElement.id = 'vc-control-species-absent-years';
+    controlElement.dataset.visRegion = 'vc-all';
+    controlElement.dataset.visTaxonGroup = '';
+    document.body.appendChild(controlElement);
+
+    const element = document.createElement('div');
+    renderSpeciesAbsentTable(element, {
+      type: 'species-absent-table',
+      year: 2020,
+      control: controlElement.id
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    publishControlEvent(controlElement.id, {
+      type: 'year-range-change',
+      startYear: 2010,
+      endYear: 2024
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('last_record_date%5Blte%5D=2020-12-31');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('last_record_date%5Blte%5D=2024-12-31');
+    expect(element.querySelector('.tanvis-table-header-text')?.textContent).toContain('on or before 2024');
+    expect(Array.from(element.querySelectorAll('.tanvis-table-header-text em'), (node) => node.textContent))
+      .toEqual(['2024', 'all regions']);
+
+    controlElement.dataset.visRegion = '59';
+    publishControlEvent(controlElement.id, {
+      type: 'region-change',
+      region: 59
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2][0])).toContain('last_record_date%5Blte%5D=2024-12-31');
+    expect(String(fetchMock.mock.calls[2][0])).toContain('higher_geography_identifier%5Beq%5D=59');
+
+    element.__tanvisControlCleanup?.();
+    controlElement.remove();
+  });
+
+  it('filters by configured family and reacts to linked order and family selections', async () => {
+    window.Tabulator = function Tabulator(container, options) {
+      container.dataset.tabulatorMounted = 'true';
+      void options.ajaxRequestFunc('custom_handler', {}, { page: 1, size: 10 });
+      return { on() {} };
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] })
+    });
+
+    const controlElement = document.createElement('div');
+    controlElement.id = 'vc-control-species-absent-higher-taxa';
+    controlElement.dataset.visRegion = 'vc-all';
+    controlElement.dataset.visTaxonGroup = '';
+    controlElement.dataset.visTaxonOrder = '';
+    controlElement.dataset.visTaxonFamily = '';
+    document.body.appendChild(controlElement);
+
+    const element = document.createElement('div');
+    renderSpeciesAbsentTable(element, {
+      type: 'species-absent-table',
+      year: 2024,
+      familyName: 'Nymphalidae',
+      orderName: 'Lepidoptera',
+      groupId: 'diptera',
+      control: controlElement.id
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const getStatsUrls = () => fetchMock.mock.calls
+      .map((call) => new URL(String(call[0])))
+      .filter((url) => url.pathname.endsWith('/taxon-stats'));
+    let statsUrls = getStatsUrls();
+    expect(statsUrls[0].searchParams.get('family__scientific_name[eq]')).toBe('Nymphalidae');
+    expect(statsUrls[0].searchParams.has('order__scientific_name[eq]')).toBe(false);
+    expect(statsUrls[0].searchParams.has('taxon_group__external_key[eq]')).toBe(false);
+    expect(statsUrls[0].searchParams.get('include')).toContain('parent-taxa');
+
+    controlElement.dataset.visTaxonOrder = 'Lepidoptera';
+    publishControlEvent(controlElement.id, {
+      type: 'higher-taxon-change',
+      taxonGroup: '',
+      taxonOrder: 'Lepidoptera',
+      taxonFamily: ''
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    statsUrls = getStatsUrls();
+    expect(statsUrls).toHaveLength(2);
+    expect(statsUrls[1].searchParams.get('order__scientific_name[eq]')).toBe('Lepidoptera');
+    expect(statsUrls[1].searchParams.has('family__scientific_name[eq]')).toBe(false);
+    expect(statsUrls[1].searchParams.has('taxon_group__external_key[eq]')).toBe(false);
+    expect(element.querySelector('.tanvis-table-header-text')?.textContent).toContain('for order Lepidoptera');
+    expect(Array.from(element.querySelectorAll('.tanvis-table-header-text em'), (node) => node.textContent))
+      .toEqual(['2024', 'all regions', 'Lepidoptera']);
+
+    controlElement.dataset.visTaxonFamily = 'Nymphalidae';
+    publishControlEvent(controlElement.id, {
+      type: 'higher-taxon-change',
+      taxonGroup: '',
+      taxonOrder: 'Lepidoptera',
+      taxonFamily: 'Nymphalidae'
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    statsUrls = getStatsUrls();
+    expect(statsUrls).toHaveLength(3);
+    expect(statsUrls[2].searchParams.get('family__scientific_name[eq]')).toBe('Nymphalidae');
+    expect(statsUrls[2].searchParams.has('order__scientific_name[eq]')).toBe(false);
+    expect(statsUrls[2].searchParams.has('taxon_group__external_key[eq]')).toBe(false);
+    expect(element.querySelector('.tanvis-table-header-text')?.textContent).toContain('for family Nymphalidae');
+    expect(Array.from(element.querySelectorAll('.tanvis-table-header-text em'), (node) => node.textContent))
+      .toEqual(['2024', 'all regions', 'Nymphalidae']);
+
+    element.__tanvisControlCleanup?.();
+    controlElement.remove();
   });
 
   it('keeps the table adapter groupId when the control block is at the default all-groups value', async () => {

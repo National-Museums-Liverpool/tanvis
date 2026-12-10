@@ -36,6 +36,23 @@ describe('createDownloadButton', () => {
     }
   });
 
+  it('includes optional date-range text in the saved map attribution', () => {
+    const saveMap = vi.fn();
+    const button = createDownloadButton({
+      map: { saveMap },
+      getDateRangeText: () => 'Records shown: 2018-01-01 to 2020-12-31'
+    });
+
+    button.click();
+
+    expect(saveMap).toHaveBeenCalledWith(false, expect.objectContaining({
+      text: [
+        'Map produced by Tanyptera Project using data from iRecord and NBN Atlas.',
+        'Records shown: 2018-01-01 to 2020-12-31'
+      ].join('\n')
+    }), 'tanvis-map');
+  });
+
   it('downloads the species map image and providers list as a zip', async () => {
     const originalTanvis = window.Tanvis;
     const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');

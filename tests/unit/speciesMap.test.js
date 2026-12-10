@@ -160,6 +160,82 @@ describe('species map redraw flow', () => {
     expect(occurrencesUrl.searchParams.get('include')).toBeNull();
   });
 
+  it('filters occurrences by the configured years and updates the date label on year-range-change', async () => {
+    window.brcatlas = {
+      svgMap: () => ({ setMapType() {}, redrawMap() {} })
+    };
+    const requestedUrls = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const parsedUrl = new URL(url);
+      requestedUrls.push(parsedUrl);
+      return {
+        ok: true,
+        json: async () => parsedUrl.pathname.endsWith('/taxa/ABC123')
+          ? { data: { taxon_rank__rank: 'Species', taxon__scientific_name: 'Test species' } }
+          : { data: [] }
+      };
+    });
+
+    const control = document.createElement('div');
+    control.id = 'species-map-year-control';
+    control.dataset.visRegion = '58';
+    document.body.appendChild(control);
+
+    const element = document.createElement('div');
+    element.id = 'species-map-year-range';
+    document.body.appendChild(element);
+    renderSpeciesMap(element, {
+      type: 'species-map',
+      control: control.id,
+      region: 'vc-58',
+      taxonId: 'ABC123',
+      startYear: 2018,
+      endYear: 2020,
+      downloadButton: true
+    });
+
+    await vi.waitFor(() => {
+      expect(requestedUrls.some((url) => url.pathname.endsWith('/occurrences'))).toBe(true);
+      expect(element.querySelector('[data-tanvis-species-map-date-range]')?.textContent)
+        .toBe('Records shown: 2018-01-01 to 2020-12-31');
+    });
+    const dateRangeLabel = element.querySelector('[data-tanvis-species-map-date-range]');
+    const mapControls = element.querySelector('.tanvis-grid-stats-map-controls');
+    expect(element.__tanvisSpeciesMapContainer.nextElementSibling).toBe(dateRangeLabel);
+    expect(Array.from(element.children).indexOf(dateRangeLabel))
+      .toBeLessThan(Array.from(element.children).indexOf(mapControls));
+    const initialRequest = requestedUrls.find((url) => url.pathname.endsWith('/occurrences'));
+    expect(initialRequest.searchParams.get('from_date[gte]')).toBe('2018-01-01');
+    expect(initialRequest.searchParams.get('to_date[lte]')).toBe('2020-12-31');
+
+    publishControlEvent(control.id, {
+      type: 'year-range-change',
+      startYear: 2021,
+      endYear: 2023
+    });
+
+    await vi.waitFor(() => {
+      expect(requestedUrls.filter((url) => url.pathname.endsWith('/occurrences'))).toHaveLength(2);
+      expect(element.querySelector('[data-tanvis-species-map-date-range]')?.textContent)
+        .toBe('Records shown: 2021-01-01 to 2023-12-31');
+    });
+    const updatedRequest = requestedUrls.filter((url) => url.pathname.endsWith('/occurrences'))[1];
+    expect(updatedRequest.searchParams.get('from_date[gte]')).toBe('2021-01-01');
+    expect(updatedRequest.searchParams.get('to_date[lte]')).toBe('2023-12-31');
+
+    control.dataset.visRegion = '59';
+    publishControlEvent(control.id, { type: 'region-change', region: 59 });
+    await vi.waitFor(() => {
+      expect(requestedUrls.filter((url) => url.pathname.endsWith('/occurrences'))).toHaveLength(3);
+    });
+    const regionRequest = requestedUrls.filter((url) => url.pathname.endsWith('/occurrences'))[2];
+    expect(regionRequest.searchParams.get('higher_geography_identifier[eq]')).toBe('59');
+    expect(regionRequest.searchParams.get('from_date[gte]')).toBe('2021-01-01');
+    expect(regionRequest.searchParams.get('to_date[lte]')).toBe('2023-12-31');
+    control.remove();
+    element.remove();
+  });
+
   it('queries occurrence descendants by the selected higher taxon scientific name', async () => {
     window.brcatlas = {
       svgMap: () => ({ setMapType() {}, redrawMap() {} })
@@ -759,15 +835,22 @@ describe('species map redraw flow', () => {
         type: 'species-map',
         region: 'vc-58',
         taxonId: 'DOWNLOAD-TEST-TAXON',
-        downloadButton: true
+        downloadButton: true,
+        startYear: 2018,
+        endYear: 2020
       });
 
       await vi.waitFor(() => {
         expect(element.__tanvisSpeciesMapDataProviders).toEqual(['Alpha provider']);
+        expect(element.querySelector('[data-tanvis-species-map-date-range]')).not.toBeNull();
       });
 
       element.querySelector('.tanvis-map-download-button').click();
       await vi.waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce());
+      expect(saveMap.mock.calls[0][1].text).toBe([
+        'Map produced by Tanyptera Project using data from iRecord and NBN Atlas.',
+        'Records shown: 2018-01-01 to 2020-12-31'
+      ].join('\n'));
 
       const archive = createObjectURL.mock.calls[0][0];
       const archiveBytes = await new Promise((resolve, reject) => {

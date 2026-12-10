@@ -454,4 +454,59 @@ describe('renderTemporalYearChart', () => {
     taxonIdSource.remove();
     controlElement.remove();
   });
+
+  it('updates the chart to the selected calendar-year range on year-range-change', async () => {
+    const setChartOptsCalls = [];
+    window.d3 = {};
+    window.brccharts = {
+      temporal: () => ({
+        setChartOpts: (options) => {
+          setChartOptsCalls.push(options);
+          return Promise.resolve();
+        }
+      })
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [{
+          year: 2022,
+          occurrences_count: 7,
+          grid_square_count: 3
+        }]
+      })
+    });
+
+    const element = document.createElement('div');
+    renderTemporalYearChart(element, {
+      type: 'temporal-year-chart',
+      taxonId: 'NHMSYS0001234567',
+      startYear: 2018,
+      endYear: 2020,
+      control: 'year-range-control'
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    publishControlEvent('year-range-control', {
+      type: 'year-range-change',
+      startYear: 2021,
+      endYear: 2023
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('year%5Bgte%5D=2018&year%5Blte%5D=2020');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('year%5Bgte%5D=2021&year%5Blte%5D=2023');
+    expect(setChartOptsCalls).toHaveLength(1);
+    expect(setChartOptsCalls[0]).toMatchObject({
+      minPeriod: 2021,
+      maxPeriod: 2023,
+      data: [{ period: 2022, count: 7 }]
+    });
+
+    element.__tanvisControlCleanup?.();
+  });
 });

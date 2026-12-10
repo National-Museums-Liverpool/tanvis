@@ -149,6 +149,66 @@ const SHARED_STYLES = `
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
 }
 
+.tanvis-controls-row.tanvis-controls-year-range {
+  align-items: flex-end;
+  gap: 0;
+}
+
+.tanvis-controls-year-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font: 500 0.9rem/1.2 system-ui, sans-serif;
+}
+
+.tanvis-controls-number-input {
+  box-sizing: border-box;
+  width: 5rem;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.2rem 0.45rem 1.25rem;
+  border: 1px solid #9ca3af;
+  border-radius: 0;
+  background: #ffffff;
+  color: #1f2937;
+  font: 600 0.95rem/1.2 system-ui, sans-serif;
+}
+
+.tanvis-controls-number-input:hover {
+  border-color: #6b7280;
+  background: #f8fafc;
+}
+
+.tanvis-controls-number-input:focus-visible {
+  outline: 0;
+  border-color: #6b7280;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+}
+
+.tanvis-controls-set-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid #9ca3af;
+  background: #f8fafc;
+  color: #1f2937;
+  font: 600 0.95rem/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.tanvis-controls-set-button:hover {
+  border-color: #6b7280;
+  background: #f1f5f9;
+}
+
+.tanvis-controls-set-button:focus-visible {
+  outline: 0;
+  border-color: #6b7280;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+}
+
 .tanvis-controls-row {
   display: flex;
   align-items: stretch;

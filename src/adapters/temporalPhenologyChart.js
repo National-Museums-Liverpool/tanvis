@@ -71,11 +71,32 @@ export function createTemporalPhenologyChartAdapter() {
 
       if (renderConfig.control) {
         const controlCleanup = subscribeToControl(renderConfig.control, (event) => {
-          if (!event || event.type !== 'region-change') {
+          if (!event) {
             return;
           }
 
           const currentConfig = element.__tanvisTemporalPhenologyConfig || renderConfig;
+          if (event.type === 'year-range-change') {
+            const startYear = normalizePhenologyYear(event.startYear);
+            const endYear = normalizePhenologyYear(event.endYear);
+            if (startYear === undefined || endYear === undefined) {
+              console.error('Ignoring invalid year-range-change event for temporal phenology chart', event);
+              return;
+            }
+
+            refresh({
+              ...currentConfig,
+              startYear,
+              endYear,
+              taxonId: element.dataset.visTaxonid || currentConfig.taxonId
+            });
+            return;
+          }
+
+          if (event.type !== 'region-change') {
+            return;
+          }
+
           const nextRegion = event.region === undefined || event.region === null
             ? currentConfig.region
             : normalizeRegionContractValue(event.region);
@@ -203,7 +224,9 @@ async function loadTemporalPhenologyChart(element, config, status, loadId) {
   const occurrences = await fetchPhenologyOccurrences({
     apiBase: resolveApiBase(),
     taxonIdentifier: config.taxonId,
-    region: config.region
+    region: config.region,
+    startYear: config.startYear,
+    endYear: config.endYear
   });
 
   if (element.__tanvisTemporalPhenologyLoadId !== loadId) {
@@ -243,7 +266,7 @@ async function loadTemporalPhenologyChart(element, config, status, loadId) {
   }
 }
 
-async function fetchPhenologyOccurrences({ apiBase, taxonIdentifier, region }) {
+async function fetchPhenologyOccurrences({ apiBase, taxonIdentifier, region, startYear, endYear }) {
   const normalizedTaxonIdentifier = typeof taxonIdentifier === 'string' ? taxonIdentifier.trim() : '';
   if (!normalizedTaxonIdentifier) {
     return [];
@@ -258,6 +281,14 @@ async function fetchPhenologyOccurrences({ apiBase, taxonIdentifier, region }) {
     pageUrl.searchParams.set('taxon_identifier[eq]', normalizedTaxonIdentifier);
     if (region) {
       pageUrl.searchParams.set('higher_geography_identifier[eq]', String(region));
+    }
+    const startDate = formatCalendarYearBoundary(startYear, '01-01');
+    const endDate = formatCalendarYearBoundary(endYear, '12-31');
+    if (startDate) {
+      pageUrl.searchParams.set('from_date[gte]', startDate);
+    }
+    if (endDate) {
+      pageUrl.searchParams.set('to_date[lte]', endDate);
     }
     pageUrl.searchParams.set('limit', String(DEFAULT_PAGE_LIMIT));
     pageUrl.searchParams.set('offset', String(offset));
@@ -274,6 +305,22 @@ async function fetchPhenologyOccurrences({ apiBase, taxonIdentifier, region }) {
   }
 
   return rows;
+}
+
+function formatCalendarYearBoundary(value, monthAndDay) {
+  const year = normalizePhenologyYear(value);
+  return year === undefined ? undefined : `${year}-${monthAndDay}`;
+}
+
+function normalizePhenologyYear(value) {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+
+  const year = Number(value);
+  return Number.isInteger(year) && year >= 1000 && year <= 3000
+    ? year
+    : undefined;
 }
 
 function aggregateOccurrencesByWeek(occurrences) {
@@ -353,6 +400,7 @@ function createTemporalPhenologyChartOptions(config, chartContainer, data) {
     periodType: 'week',
     // minPeriodTrans: 1,
     // maxPeriodTrans: WEEKS_PER_YEAR,
+    footer: formatPhenologyDateRange(config.startYear, config.endYear),
     missingValues: 0,
     lineInterpolator: 'curveMonotoneX',
     chartStyle: config.chartType || 'line',
@@ -366,6 +414,22 @@ function createTemporalPhenologyChartOptions(config, chartContainer, data) {
     ...(config.width !== undefined ? { width: config.width } : {}),
     ...(config.height !== undefined ? { height: config.height } : {})
   };
+}
+
+function formatPhenologyDateRange(startYear, endYear) {
+  const startDate = formatCalendarYearBoundary(startYear, '01-01');
+  const endDate = formatCalendarYearBoundary(endYear, '12-31');
+
+  if (startDate && endDate) {
+    return `Records from ${startDate} to ${endDate}`;
+  }
+  if (startDate) {
+    return `Records from ${startDate} onwards`;
+  }
+  if (endDate) {
+    return `Records through ${endDate}`;
+  }
+  return 'Records from all dates';
 }
 
 function createTemporalPhenologyChartContainer(element) {

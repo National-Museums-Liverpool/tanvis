@@ -87,16 +87,16 @@ The authoritative list of attributes, defaults and descriptions for each rendere
 
 - **API base**: all renderers use `window.Tanvis.config.apiBase` if set, otherwise `https://tanhub.northwestinvertebrates.org.uk/api/v1`.
 - **Region**: `data-vis-region` accepts `vc-58`, `vc-59`, `vc-60`, `vc-all`, `gmlrc`, `lern`, `mb` or `record` (default `vc-all`). The four named TanHub regions are normalized to uppercase in API requests.
-- **Control block**: `data-vis-control="<id>"` subscribes a visualisation to a `control-block` element with that id. The control block's current selection takes precedence over the visualisation's own `data-vis-region`, `data-vis-groupid` and `data-vis-language`, both initially and on later changes. Controls communicate with `region-change`, `higher-taxon-change` and `language-change` events. `higher-taxon-change` includes the selected `taxonGroup`, `taxonOrder`, `taxonFamily` and displayed `taxonGroupName` values and is emitted once after an order/family selection cascade settles, including automatic single-option selections.
+- **Control block**: `data-vis-control="<id>"` subscribes a visualisation to a `control-block` element with that id. The control block's current selection takes precedence over the visualisation's own `data-vis-region`, `data-vis-groupid` and `data-vis-language`, both initially and on later changes. Controls communicate with `region-change`, `higher-taxon-change`, `language-change` and, when enabled, `year-range-change` events. `higher-taxon-change` includes the selected `taxonGroup`, `taxonOrder`, `taxonFamily` and displayed `taxonGroupName` values and is emitted once after an order/family selection cascade settles, including automatic single-option selections.
 - **Taxon source**: `data-vis-taxon-id-source="<id>"` subscribes a taxon-based visualisation to `taxon-identified` events (`detail.speciesId`) raised by another element - a `species-identifier`, a table (on row click) or a control block species search. `data-vis-taxonid` sets the initial taxon.
 - **Sizing**: `data-vis-expand` (`true`/`false`), `data-vis-width` and `data-vis-height` (pixels) are available on maps, the chart and the image.
 - **Invalid attributes**: values are validated against the schema and an error message is reported in the page for invalid or missing required attributes.
 
 ### Control Block (`control-block`)
 
-Attributes: `data-vis-region`, `data-vis-regions` (space-separated region options; default `vc-58 vc-59 vc-60 vc-all`), `data-vis-groupid`, `data-vis-language` (`scientific`/`vernacular`), `data-vis-control-elements` (space-separated subset of `region groups order family language species`, default all six), `data-vis-show-data-opts-toggle` and `data-vis-show-data-opts-expanded` (both default `true`). Vice-counties are labelled `vc58`, `vc59` and `vc60`; the new named regions are labelled in uppercase.
+Attributes: `data-vis-region`, `data-vis-regions` (space-separated region options; default `vc-58 vc-59 vc-60 vc-all`), `data-vis-groupid`, `data-vis-language` (`scientific`/`vernacular`), `data-vis-control-elements` (space-separated subset of `region groups order family language species start-year end-year`, default `region groups order family language species`), `data-vis-show-data-opts-toggle` and `data-vis-show-data-opts-expanded` (both default `true`). Vice-counties are labelled `vc58`, `vc59` and `vc60`; the new named regions are labelled in uppercase.
 
-The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`), an order dropdown (first option `All orders`), a family dropdown (first option `All families`, with family names always shown scientifically) and a species search. If filtering yields only one order or family, that option is selected automatically. The species search shows up to 100 matches in a scrollable results panel and filters by the selected family, otherwise the selected order, otherwise the taxon group. Scientific/Vernacular radio buttons switch taxon-group labels; in Vernacular mode, groups without a `friendly` label are hidden and the remaining groups are sorted alphabetically by their displayed vernacular labels. When an order is selected, the Family dropdown is filtered by that order; otherwise it is filtered by the selected taxon group. Selecting an order or family does not filter other visualisations. The section can be collapsed with the data options toggle.
+The block must have an `id`. It renders region radio buttons, a taxon-group dropdown (first option `All groups`), an order dropdown (first option `All orders`), a family dropdown (first option `All families`, with family names always shown scientifically) and a species search. If filtering yields only one order or family, that option is selected automatically. The species search shows up to 100 matches in a scrollable results panel and filters by the selected family, otherwise the selected order, otherwise the taxon group. Scientific/Vernacular radio buttons switch taxon-group labels; in Vernacular mode, groups without a `friendly` label are hidden and the remaining groups are sorted alphabetically by their displayed vernacular labels. When an order is selected, the Family dropdown is filtered by that order; otherwise it is filtered by the selected taxon group. Selecting an order or family does not filter other visualisations. Either year control can be enabled independently; it accepts years from 1600 through the current year, defaults to 2000 for the start and the current year for the end, and shows a button labeled `Set start year`, `Set end year` or `Set start & end years` depending on which inputs are displayed. Clicking the button publishes a `year-range-change` control event with numeric `startYear` and `endYear` values, logs that payload to the console, and uses the default for an omitted input. The section can be collapsed with the data options toggle.
 
 ```html
 <div id="vc-control" class="tanvis" data-vis-type="control-block"></div>
@@ -112,7 +112,9 @@ Renders nothing. Raises a `taxon-identified` event on load using the `taxon-id` 
 
 ### Species Map (`species-map`)
 
-Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-map-type`, `data-vis-hectads`, `data-vis-boundaries`, `data-vis-download-button`, `data-vis-dot-shape`, `data-vis-dot-colour`, `data-vis-transformation`, `data-vis-expand`, `data-vis-width`, `data-vis-height`.
+Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-start-year` (default `year-11`), `data-vis-end-year` (default `year-1`), `data-vis-map-type`, `data-vis-hectads`, `data-vis-boundaries`, `data-vis-download-button`, `data-vis-dot-shape`, `data-vis-dot-colour`, `data-vis-transformation`, `data-vis-expand`, `data-vis-width`, `data-vis-height`.
+
+Years may be given as `yyyy` or relative `year-n`. Occurrences are fetched for the full calendar years, from January 1 of `start-year` through December 31 of `end-year`. The date range of the records shown is displayed underneath the map, and updates when a linked control emits `year-range-change`.
 
 - `data-vis-map-type`: `static` (classic atlas map, default), `leaflet` (interactive) or `switch` (user can switch between the two).
 - `data-vis-hectads`: hectad grid lines (static maps only). 
@@ -174,7 +176,7 @@ Uses the same map, control, dot and sizing attributes as the species map (includ
 
 Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-temporal-stats-type` (`records`, `squares` or `switch`), `data-vis-chart-type` (`line` or `bar`), `data-vis-records-colour`, `data-vis-squares-colour`, `data-vis-start-year` (default `year-11`), `data-vis-end-year` (default `year-1`), `data-vis-expand`, `data-vis-width`, `data-vis-height`.
 
-Years may be given as `yyyy` or relative `year-n`. Data is fetched from `taxon-year-stats` and drawn with `brccharts.temporal`; the chart updates in place when the taxon or region changes. Requires D3 and BRC Charts before Tanvis.
+Years may be given as `yyyy` or relative `year-n`. Data is fetched from `taxon-year-stats` and drawn with `brccharts.temporal`; the chart updates in place when the taxon or region changes. A linked control's `year-range-change` event updates the chart to include the full calendar years, from January 1 of the selected start year through December 31 of the selected end year. Requires D3 and BRC Charts before Tanvis.
 
 ```html
 <div
@@ -195,9 +197,9 @@ Years may be given as `yyyy` or relative `year-n`. Data is fetched from `taxon-y
 
 ### Temporal Phenology Chart (`temporal-phenology-chart`)
 
-Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-chart-type` (`line` or `bar`), `data-vis-records-colour`, `data-vis-expand`, `data-vis-width` and `data-vis-height`.
+Attributes: `data-vis-taxonid`, `data-vis-taxon-id-source`, `data-vis-control`, `data-vis-region`, `data-vis-start-year`, `data-vis-end-year`, `data-vis-chart-type` (`line` or `bar`), `data-vis-records-colour`, `data-vis-expand`, `data-vis-width` and `data-vis-height`.
 
-The chart loads occurrences for the selected taxon and region, counts exact-date records (`from_date` equals `to_date`) by ISO week, and displays a single records metric in the legend as `Records (<region>)`. The y-axis has no label. Week 53 is omitted, following the BRC Charts phenology example. The chart responds to taxon selections and region changes from linked controls. Requires D3, BRC Charts and its stylesheet.
+The chart loads occurrences for the selected taxon and region, optionally filtering from January 1 of `start-year` through December 31 of `end-year`, counts exact-date records (`from_date` equals `to_date`) by ISO week, and displays a single records metric in the legend as `Records (<region>)`. Its footer shows the date range used to retrieve the records. The y-axis has no label. Week 53 is omitted, following the BRC Charts phenology example. The chart responds to taxon, region and year-range changes from linked controls. Requires D3, BRC Charts and its stylesheet.
 
 ```html
 <div
@@ -212,15 +214,15 @@ The chart loads occurrences for the selected taxon and region, counts exact-date
 
 ### Species tables
 
-The three species tables use Tabulator with remote pagination (include Tabulator and its CSS before Tanvis). They query the TanHub `taxon-stats` API filtered to species rank, by region and, if set, taxon group, and show a summary caption above the table. They respond to `region-change`, `higher-taxon-change` and `language-change` events from a linked control block, and raise `taxon-identified` events with `detail.speciesId` when a row is clicked.
+The three species tables use Tabulator with remote pagination (include Tabulator and its CSS before Tanvis). They query the TanHub `taxon-stats` API filtered to species rank, region and, optionally, a higher taxon. Family takes precedence over order, which takes precedence over taxon group; linked control selections override the table's own higher-taxon attributes. The summary caption identifies the selected higher taxon and italicizes it and the region; the new species table also italicizes its start and end dates, and the species-absent table italicizes its cutoff year. They respond to `region-change`, `higher-taxon-change` and `language-change` events from a linked control block; the new-species and species-absent tables also respond to `year-range-change`. They raise `taxon-identified` events with `detail.speciesId` when a row is clicked.
 
-Shared attributes: `data-vis-region`, `data-vis-groupid`, `data-vis-language`, `data-vis-control`, `data-vis-page-size` (default `15`), `data-vis-sort` (`default`, `records`, `tetrads` or `group`) and `data-vis-link`.
+Shared attributes: `data-vis-region`, `data-vis-groupid`, `data-vis-order-name`, `data-vis-family-name`, `data-vis-language`, `data-vis-control`, `data-vis-page-size` (default `15`), `data-vis-sort` (`default`, `records`, `tetrads` or `group`) and `data-vis-link`.
 
 `data-vis-link` adds link columns using `<column-title>^^<link-text>^^<link-url>[^^<target>]`. The optional fourth part sets the link's `target` attribute (for example, `_blank`). In the URL, `<tvk>` is replaced by `taxon__scientific_name_identifier` and `<tid>` by `taxon_identifier`; either or both tokens may be used. Separate multiple links with `^^^`.
 
 #### New Species Table (`new-species-table`)
 
-Additional attributes: `data-vis-start-date` and `data-vis-end-date` to specify the date range within which to list new species. Dates may be explicity specified as `yyyy-mm-dd` or relative as `month-n` or `year-n`. Lists species whose first record (`first_record_date`) falls in the date range, sorted by first record date, descending, by default.
+Additional attributes: `data-vis-start-date` and `data-vis-end-date` to specify the date range within which to list new species. Dates may be explicity specified as `yyyy-mm-dd` or relative as `month-n` or `year-n`. A linked control's `year-range-change` event sets the range from January 1 of the start year through December 31 of the end year. Lists species whose first record (`first_record_date`) falls in the date range, sorted by first record date, descending, by default.
 
 ```html
 <div 
@@ -245,7 +247,7 @@ Additional attribute: `data-vis-top-n` (default `50`). Lists the top N species r
 
 #### Species Absent Since Table (`species-absent-table`)
 
-Additional attribute: `data-vis-year` (default `2000`; `yyyy` or `year-n`). Lists species whose last record (`last_record_date`) falls on or before the end of that year; sorted by last record date, descending, by default.
+Additional attribute: `data-vis-year` (default `2000`; `yyyy` or `year-n`). Lists species whose last record (`last_record_date`) falls on or before the end of that year; sorted by last record date, descending, by default. A linked control's `year-range-change` event updates the cutoff using only `endYear`, through December 31 of that year.
 
 ```html
 <div
