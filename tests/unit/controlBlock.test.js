@@ -103,7 +103,12 @@ describe('control block species selector', () => {
       if (requestUrl.includes('taxon-groups')) {
         return {
           ok: true,
-          json: async () => ({ data: [{ title: 'Bees', external_key: 'bees' }, { title: 'Flies', external_key: 'diptera' }] })
+          json: async () => ({
+            data: [
+              { title: 'Bees', friendly: 'Bees', external_key: 'bees' },
+              { title: 'Flies', friendly: 'Flies', external_key: 'diptera' }
+            ]
+          })
         };
       }
 
@@ -163,6 +168,48 @@ describe('control block species selector', () => {
     expect(element.dataset.visLanguage).toBe('vernacular');
     expect(element.dataset.visTaxonGroupLabelMode).toBe('vernacular');
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('excludes groups without friendly names in scientific and vernacular modes', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+      const requestUrl = typeof request === 'string' ? request : String(request);
+
+      if (requestUrl.includes('taxon-groups')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              { title: 'Coleoptera', friendly: 'Beetles', external_key: 'coleoptera' },
+              { title: 'Oligochaeta', external_key: 'oligochaeta' }
+            ]
+          })
+        };
+      }
+
+      return {
+        ok: true,
+        json: async () => ({ data: [] })
+      };
+    });
+
+    const element = document.createElement('div');
+    element.id = 'vc-control-group-friendly';
+    document.body.appendChild(element);
+
+    const adapter = createControlBlockAdapter();
+    adapter.render(element, { region: 'vc-58' });
+    await vi.waitFor(() => {
+      expect(element.querySelector('[data-tanvis-controls="taxon-groups"] select')?.options.length).toBe(2);
+    });
+
+    const groupSelect = element.querySelector('[data-tanvis-controls="taxon-groups"] select');
+    expect([...groupSelect.options].map((option) => option.value)).toEqual(['', 'coleoptera']);
+
+    const vernacularInput = element.querySelector('input[type="radio"][value="vernacular"]');
+    vernacularInput.checked = true;
+    vernacularInput.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect([...groupSelect.options].map((option) => option.value)).toEqual(['', 'coleoptera']);
   });
 
   it('loads order and family options by rank, filters them by group, and keeps scientific labels', async () => {
@@ -287,7 +334,7 @@ describe('control block species selector', () => {
       if (requestUrl.includes('taxon-groups')) {
         return {
           ok: true,
-          json: async () => ({ data: [{ title: 'Bees', external_key: 'bees' }] })
+          json: async () => ({ data: [{ title: 'Bees', friendly: 'Bees', external_key: 'bees' }] })
         };
       }
 

@@ -223,9 +223,9 @@ export function createTaxonGroupControls({
     allOption.textContent = 'All groups';
     select.appendChild(allOption);
 
-    const visibleGroups = state.labelMode === 'vernacular'
-      ? state.groups.filter((group) => typeof group?.friendly === 'string' && group.friendly.trim())
-      : state.groups;
+    const visibleGroups = state.groups.filter((group) => (
+      typeof group?.friendly === 'string' && group.friendly.trim()
+    ));
     const groupOptions = visibleGroups.map((group) => {
       return { group, displayName: getTaxonGroupDisplayName(group, state.labelMode) };
     });
