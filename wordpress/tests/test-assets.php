@@ -56,4 +56,20 @@ class Tanvis_Assets_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'tanvis-leaflet-css', $styles );
 		$this->assertStringContainsString( 'leaflet.css', $styles );
 	}
+
+	public function test_temporal_phenology_chart_enqueues_brccharts_assets() {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => '[tanvis type="temporal-phenology-chart"]',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+
+		do_action( 'wp_enqueue_scripts' );
+
+		$this->assertTrue( wp_style_is( 'tanvis-brccharts', 'enqueued' ) );
+		$this->assertTrue( wp_script_is( 'tanvis-brccharts', 'enqueued' ) );
+		$this->assertContains( 'tanvis-brccharts', wp_scripts()->registered['tanvis']->deps );
+		$this->assertContains( 'tanvis-d3', wp_scripts()->registered['tanvis-brccharts']->deps );
+	}
 }

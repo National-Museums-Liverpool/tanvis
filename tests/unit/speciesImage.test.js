@@ -127,6 +127,7 @@ describe('species-image', () => {
       'https://images.test/first.jpg',
       'https://images.test/second.png'
     ]);
+    expect(content.querySelector('[data-tanvis-species-image="text"]')).toBeNull();
 
     const requestUrl = new URL(fetchMock.mock.calls[0][0]);
     expect(requestUrl.searchParams.get('taxon_identifier[eq]')).toBe(expectedTaxonId);
@@ -186,6 +187,7 @@ describe('species-image', () => {
     element.dataset.visSlideshowInterval = '2';
     element.dataset.visWidth = '200';
     element.dataset.visHeight = '120';
+    element.dataset.visFontSize = '12px';
     document.body.appendChild(element);
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -193,9 +195,24 @@ describe('species-image', () => {
       json: async () => ({
         data: {
           taxon_media: [
-            { uuid: 'first-image', mime_type: 'image/jpeg', url: 'https://images.test/first.jpg' },
-            { uuid: 'second-image', mime_type: 'image/jpeg', url: 'https://images.test/second.jpg' },
-            { uuid: 'third-image', mime_type: 'image/jpeg', url: 'https://images.test/third.jpg' }
+            {
+              uuid: 'first-image',
+              mime_type: 'image/jpeg',
+              url: 'https://images.test/first.jpg',
+              caption: 'First caption'
+            },
+            {
+              uuid: 'second-image',
+              mime_type: 'image/jpeg',
+              url: 'https://images.test/second.jpg',
+              caption: 'Second caption'
+            },
+            {
+              uuid: 'third-image',
+              mime_type: 'image/jpeg',
+              url: 'https://images.test/third.jpg',
+              caption: 'Third caption'
+            }
           ]
         }
       })
@@ -217,6 +234,14 @@ describe('species-image', () => {
     expect(getComputedStyle(frame).position).toBe('relative');
     expect(getComputedStyle(frame).backgroundColor).toBe('rgb(0, 0, 0)');
     expect(getComputedStyle(frame).gridTemplateRows).toBe('minmax(0, 1fr)');
+    const caption = frame.querySelector('[data-tanvis-species-image="caption"]');
+    expect(caption.textContent).toBe('First caption');
+    expect(caption.parentElement.parentElement).toBe(frame);
+    const metadata = frame.querySelector('[data-tanvis-species-image="text"]');
+    expect(metadata.style.fontSize).toBe('12px');
+    expect(getComputedStyle(metadata).position).toBe('absolute');
+    expect(getComputedStyle(metadata).width).toBe('100%');
+    expect(getComputedStyle(metadata).backgroundColor).toBe('rgba(0, 0, 0, 0.65)');
     const previousButton = frame.querySelector('[aria-label="Previous image"]');
     const nextButton = frame.querySelector('[aria-label="Next image"]');
     expect(getComputedStyle(previousButton).position).toBe('absolute');
@@ -226,7 +251,7 @@ describe('species-image', () => {
     expect(previousButton.querySelector('path').getAttribute('d').match(/M/g)).toHaveLength(2);
     expect(nextButton.querySelector('path').getAttribute('d').match(/M/g)).toHaveLength(2);
 
-    const completeTransition = async (button, expectedUrl) => {
+    const completeTransition = async (button, expectedUrl, expectedCaption) => {
       button.click();
       const incomingImage = frame.querySelector('[data-tanvis-species-image-slide="incoming"]');
       const outgoingImage = frame.querySelector('[data-tanvis-species-image-slide="active"]');
@@ -238,10 +263,12 @@ describe('species-image', () => {
       expect(getComputedStyle(outgoingImage).opacity).toBe('0');
       await vi.advanceTimersByTimeAsync(400);
       expect(frame.querySelector('[data-tanvis-species-image-slide="active"]').src).toBe(expectedUrl);
+      expect(frame.querySelector('[data-tanvis-species-image="caption"]').textContent)
+        .toBe(expectedCaption);
     };
 
-    await completeTransition(previousButton, 'https://images.test/third.jpg');
-    await completeTransition(nextButton, 'https://images.test/first.jpg');
+    await completeTransition(previousButton, 'https://images.test/third.jpg', 'Third caption');
+    await completeTransition(nextButton, 'https://images.test/first.jpg', 'First caption');
     await vi.advanceTimersByTimeAsync(2000);
     const incomingImage = frame.querySelector('[data-tanvis-species-image-slide="incoming"]');
     expect(incomingImage.src).toBe('https://images.test/second.jpg');
@@ -249,6 +276,7 @@ describe('species-image', () => {
     await vi.advanceTimersByTimeAsync(400);
     expect(frame.querySelector('[data-tanvis-species-image-slide="active"]').src)
       .toBe('https://images.test/second.jpg');
+    expect(frame.querySelector('[data-tanvis-species-image="caption"]').textContent).toBe('Second caption');
     element.__tanvisSpeciesImageSlideshowCleanup();
   });
 
@@ -258,6 +286,9 @@ describe('species-image', () => {
     element.dataset.visType = 'species-image';
     element.dataset.visTaxonid = 'LIGHTBOX-TAXON';
     element.dataset.visImageVariant = 'thumbnail';
+    element.dataset.visWidth = '200';
+    element.dataset.visHeight = '100';
+    element.dataset.visFontSize = '14px';
     document.body.appendChild(element);
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -269,6 +300,9 @@ describe('species-image', () => {
             mime_type: 'image/jpeg',
             url: 'https://images.test/original.jpg',
             alt_text: 'Test moth',
+            caption: 'A test moth',
+            attribution: 'Photo by A. Naturalist',
+            license: 'CC BY 4.0',
             variants: {
               thumbnail: {
                 url: 'https://images.test/thumbnail.jpg',
@@ -287,6 +321,14 @@ describe('species-image', () => {
     });
 
     const image = element.querySelector('img');
+    const imageFrame = element.querySelector('[data-tanvis-species-image="image-frame"]');
+    const metadata = imageFrame.querySelector('[data-tanvis-species-image="text"]');
+    expect(metadata.textContent).toBe('A test moth Photo by A. Naturalist (CC BY 4.0)');
+    expect(metadata.style.fontSize).toBe('14px');
+    expect(metadata.parentElement).toBe(imageFrame);
+    expect(getComputedStyle(metadata).position).toBe('absolute');
+    expect(getComputedStyle(metadata).width).toBe('100%');
+    expect(getComputedStyle(metadata).backgroundColor).toBe('rgba(0, 0, 0, 0.65)');
     expect(image.style.cursor).toBe('pointer');
     expect(image.getAttribute('role')).toBe('button');
     image.click();
@@ -296,6 +338,7 @@ describe('species-image', () => {
     expect(lightbox.getAttribute('aria-modal')).toBe('true');
     expect(lightbox.querySelector('img').src).toBe('https://images.test/original.jpg');
     expect(lightbox.querySelector('img').alt).toBe('Test moth');
+    expect(lightbox.querySelector('[data-tanvis-species-image="text"]')).toBeNull();
     expect(getComputedStyle(lightbox).position).toBe('fixed');
     expect(getComputedStyle(lightbox.querySelector('img')).maxWidth).toBe('calc(100vw - 2rem)');
     const closeButton = lightbox.querySelector('.tanvis-species-image-lightbox-close');
@@ -355,7 +398,8 @@ describe('species-image', () => {
           taxon_media: [{
             uuid: 'not-clickable',
             mime_type: 'image/jpeg',
-            url: 'https://images.test/not-clickable.jpg'
+            url: 'https://images.test/not-clickable.jpg',
+            caption: 'Naturally sized caption'
           }]
         }
       })
@@ -367,6 +411,10 @@ describe('species-image', () => {
     });
 
     const image = element.querySelector('img');
+    const imageFrame = element.querySelector('[data-tanvis-species-image="image-frame"]');
+    expect(imageFrame.dataset.tanvisSpeciesImageSizing).toBeUndefined();
+    expect(imageFrame.querySelector('[data-tanvis-species-image="caption"]').textContent)
+      .toBe('Naturally sized caption');
     expect(image.style.cursor).toBe('');
     expect(image.hasAttribute('role')).toBe(false);
     image.click();

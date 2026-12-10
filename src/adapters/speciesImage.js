@@ -275,8 +275,9 @@ function renderSpeciesImageContent(content, images, config, showGallery) {
       img.alt = resolveAltText(image);
       addImageClickBehavior(img, content.parentElement, image, config);
       item.style.width = applyImageSizing(img, config, width, height);
-      item.appendChild(wrapImageInFrame(doc, img, config));
-      appendImageText(doc, item, config, image);
+      const imageFrame = wrapImageInFrame(doc, img, config, item.style.width);
+      item.appendChild(imageFrame);
+      appendImageText(doc, imageFrame, config, image);
       content.appendChild(item);
     });
     return;
@@ -291,8 +292,9 @@ function renderSpeciesImageContent(content, images, config, showGallery) {
   addImageClickBehavior(img, content.parentElement, image, config);
   content.style.width = applyImageSizing(img, config, width, height);
 
-  content.appendChild(wrapImageInFrame(doc, img, config));
-  appendImageText(doc, content, config, image);
+  const imageFrame = wrapImageInFrame(doc, img, config, content.style.width);
+  content.appendChild(imageFrame);
+  appendImageText(doc, imageFrame, config, image);
 }
 
 function renderSpeciesImageSlideshow(content, images, config, doc) {
@@ -324,8 +326,8 @@ function renderSpeciesImageSlideshow(content, images, config, doc) {
   let pendingImage;
 
   const setSlideText = (image) => {
-    slide.querySelector('[data-tanvis-species-image="text"]')?.remove();
-    appendImageText(doc, slide, config, image);
+    frame.querySelector('[data-tanvis-species-image="text"]')?.remove();
+    appendImageText(doc, frame, config, image);
   };
 
   const finishTransition = () => {
@@ -464,15 +466,14 @@ function createSlideshowButton(doc, label, direction) {
   return button;
 }
 
-function wrapImageInFrame(doc, img, config) {
-  if (!config?.width || !config?.height) {
-    return img;
-  }
-
+function wrapImageInFrame(doc, img, config, width) {
   const frame = doc.createElement('div');
   frame.dataset.tanvisSpeciesImage = 'image-frame';
-  frame.style.width = `${config.width}px`;
-  frame.style.height = `${config.height}px`;
+  frame.style.width = width || 'auto';
+  if (config?.width && config?.height) {
+    frame.dataset.tanvisSpeciesImageSizing = 'fixed';
+    frame.style.height = `${config.height}px`;
+  }
   frame.appendChild(img);
   return frame;
 }
@@ -728,6 +729,7 @@ function appendImageText(doc, content, config, image) {
 
   const textLine = doc.createElement('div');
   textLine.dataset.tanvisSpeciesImage = 'text';
+  textLine.style.fontSize = config?.fontSize || '';
 
   segments.forEach((segment, index) => {
     if (index > 0) {

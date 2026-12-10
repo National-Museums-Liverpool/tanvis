@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tanvis
  * Description: Embed Tanvis biological record visualisations using the [tanvis] shortcode.
- * Version: 1.4.0
+ * Version: 1.4.1
  * License: GPL-3.0-only
  * Text Domain: tanvis
  */
@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const TANVIS_WP_VERSION     = '1.4.0';
+const TANVIS_WP_VERSION     = '1.4.1';
 const TANVIS_WP_DEFAULT_API = 'https://tanhub.northwestinvertebrates.org.uk/api/v1';
 const TANVIS_WP_OPTION      = 'tanvis_api_base';
 
@@ -172,6 +172,7 @@ function tanvis_wp_needs( $type, $map_type ) {
 				? array( 'leaflet', 'brcatlas' )
 				: array( 'brcatlas' );
 		case 'temporal-year-chart':
+		case 'temporal-phenology-chart':
 			return array( 'brccharts' );
 		default:
 			return array();

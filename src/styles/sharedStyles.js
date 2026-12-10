@@ -444,15 +444,21 @@ div[data-tanvis-controls="species-selector"] {
 }
 
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'] {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'][data-tanvis-species-image-sizing='fixed'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-width: 100%;
-  overflow: hidden;
   background: #000;
 }
 
-.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'] img {
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='image-frame'][data-tanvis-species-image-sizing='fixed'] img {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -508,6 +514,7 @@ div[data-tanvis-controls="species-selector"] {
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'][data-tanvis-species-image$='previous'],
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-'][data-tanvis-species-image$='next'] {
   position: absolute;
+  z-index: 2;
   top: 0;
   bottom: 0;
   display: flex;
@@ -534,7 +541,7 @@ div[data-tanvis-controls="species-selector"] {
 }
 
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame']:hover [data-tanvis-species-image^='slideshow-'],
-.tanvis[data-vis-type='species-image'] [data-tanvis-species-image='slideshow-frame']:focus-within [data-tanvis-species-image^='slideshow-'] {
+.tanvis[data-vis-type='species-image'] [data-tanvis-species-image^='slideshow-']:focus-visible {
   transform: translateX(0);
   opacity: 1;
 }
@@ -569,8 +576,19 @@ div[data-tanvis-controls="species-selector"] {
 }
 
 .tanvis[data-vis-type='species-image'] [data-tanvis-species-image='text'] {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
   margin-top: 0;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
   overflow-wrap: break-word;
+  pointer-events: none;
 }
 
 .tanvis-species-image-lightbox {

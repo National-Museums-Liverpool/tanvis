@@ -457,7 +457,7 @@ const RULES = {
     datasetName: 'visFontSize',
     parseAndValidate: parseAndValidateString,
     exampleValue: '8px',
-    info: `The font size to use for displaying data provider information. Any valid CSS font size value can be used.`
+    info: `The font size to use for displaying text in the visualisation.`
   }),
   providerSource: createRule({
     key: 'providerSource',
@@ -953,7 +953,7 @@ const VIS_TYPE_RULE_SETS = {
   'species-remarks-block': ['taxonId', 'taxonIdSource'],
   'species-info-block': ['taxonId', 'taxonIdSource', 'control', 'region'],
   'species-taxonomy-block': ['taxonId', 'taxonIdSource', 'preferCommon', 'includeRank'],
-  'species-image': ['taxonId', 'taxonIdSource', 'uuid', 'imageSpec', 'imageVariant', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense', 'fullImageOnClick', 'slideshow', 'slideshowInterval'],
+  'species-image': ['taxonId', 'taxonIdSource', 'uuid', 'imageSpec', 'imageVariant', 'expand', 'width', 'height', 'showImageCaption', 'showImageAttribution', 'showImageLicense', 'fontSize','fullImageOnClick', 'slideshow', 'slideshowInterval'],
   'records-table': ['taxonId', 'taxonIdSource', 'control', 'region', 'pageSize', 'tableResponsive'],
   'general-info-block': [],
   'help-block': []
